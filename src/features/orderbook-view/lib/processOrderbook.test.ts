@@ -147,3 +147,32 @@ describe('processOrderbook price grouping', () => {
     expect(processed.buys[1]?.depth).toBe(100);
   });
 });
+
+describe('processOrderbook with out-of-range levels', () => {
+  it('does not throw on a price beyond the safe integer range', () => {
+    // A resting ask at 1e15 quote units is 1e21 raw with 6 decimals.
+    const processed = processOrderbook(
+      book({ asks: [level(1780100000, 5), level(1e21, 3)] }),
+      12,
+      0,
+      6
+    );
+
+    expect(rows(processed.sells)).toEqual([
+      { price: 1780100000, quantity: 5 },
+      { price: 1e21, quantity: 3 },
+    ]);
+    expect(processed.sells[1]?.total.toString()).toBe('3000000000000000000000');
+  });
+
+  it('drops levels with a non-finite price or size', () => {
+    const processed = processOrderbook(
+      book({ bids: [level(9930, 1), level(NaN, 2), level(9900, NaN), level(9800, 4)] })
+    );
+
+    expect(rows(processed.buys)).toEqual([
+      { price: 9930, quantity: 1 },
+      { price: 9800, quantity: 4 },
+    ]);
+  });
+});
