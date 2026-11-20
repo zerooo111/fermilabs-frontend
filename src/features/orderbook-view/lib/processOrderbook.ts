@@ -40,11 +40,24 @@ const createDecimalScale = (decimals: number): BN => {
  */
 export const toBN = (value: number | string): BN | null => {
   try {
-    return new BN(value.toString());
+    return typeof value === 'number' ? numberToBN(value) : new BN(value);
   } catch {
     // Silent error handling
     return null;
   }
+};
+
+/**
+ * Converts a JS number to BN without tripping bn.js's assertion: `new BN(n)`
+ * throws "Assertion failed" for anything at or above 2^53 (and for NaN), which
+ * a single absurdly priced resting order is enough to produce. Such values have
+ * already lost integer precision, so going through BigInt is as exact as it gets.
+ * Non-finite input becomes 0.
+ */
+export const numberToBN = (value: number): BN => {
+  if (!Number.isFinite(value)) return new BN(0);
+  const rounded = Math.round(value);
+  return Number.isSafeInteger(rounded) ? new BN(rounded) : new BN(BigInt(rounded).toString());
 };
 
 /**
@@ -255,6 +268,8 @@ const buildSide = (
     const levelQuantity = cumulative
       ? Math.max(0, order.quantity - prevCumulative)
       : order.quantity;
+    // A malformed level (NaN price or size) is dropped rather than rendered.
+    if (!Number.isFinite(order.price) || !Number.isFinite(levelQuantity)) continue;
     prevCumulative = order.quantity;
     if (levelQuantity === 0) continue;
 
@@ -266,7 +281,7 @@ const buildSide = (
       if (levels.length >= maxRows) return levels;
     }
 
-    const levelNotional = new BN(order.price).mul(new BN(levelQuantity));
+    const levelNotional = numberToBN(order.price).mul(numberToBN(levelQuantity));
     runningQuantity += levelQuantity;
     runningNotional = runningNotional.add(levelNotional);
     bucketPrice = price;
