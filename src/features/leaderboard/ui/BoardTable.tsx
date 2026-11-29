@@ -1,0 +1,329 @@
+/**
+ * The ranked rows of one board page. With room it is a table: rank and its
+ * move, wallet, top source, this week's points, points. Narrower than 640px
+ * (a phone) each row packs into rank, alien, wallet and points, and the
+ * whole row opens the wallet. The layout follows the table's own width, not
+ * the window's, so it holds up whatever sits beside it. The connected
+ * wallet's row and a searched wallet's row are marked, and when the
+ * connected wallet is on another page its rows are pinned above or below
+ * this one.
+ */
+import type { CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+import { cn } from '@/shared/lib/utils';
+import {
+  Bone,
+  CATEGORY_LABELS,
+  Notice,
+  PixelAlien,
+  points,
+  shortAddress,
+  walletPointsPath,
+} from '@/features/points';
+import type { BoardRow } from '../api/leaderboardClient';
+import { TOP_N, barPercent, rowDelta, weekPoints, type Delta, type Pinned } from '../model/board';
+import { DeltaTag } from './atoms';
+
+/** Column widths in px: the mockup's, and a tighter set for a narrow table. */
+const WIDE = { source: 130, week: 120, points: 130 };
+const NARROW = { source: 100, week: 84, points: 104 };
+
+// The columns come from variables set on the table, so the header and every
+// row line up. The table measures itself (`@container`): phone rows below
+// 640px, the table from there, and the mockup's wide columns from 800px.
+const GRID =
+  'grid items-center gap-3 px-2.5 grid-cols-[var(--lb-rank-sm)_minmax(0,1fr)_auto] @[640px]:px-3 @[640px]:grid-cols-(--lb-cols) @[800px]:gap-4 @[800px]:grid-cols-(--lb-cols-wide)';
+const LINE = 'border-b border-dashed border-rock/15';
+const ROW_HEIGHT = 'h-[62px] @[640px]:h-[54px]';
+const PHONE_TOP_RULE = 'border-t border-outline @[640px]:border-t-0';
+
+// The full address replaces the short one once the table is wide enough to
+// fit it, which depends on how many of the two optional columns are showing.
+const ADDRESS = [
+  { short: '@[780px]:hidden', full: 'hidden @[780px]:inline' },
+  { short: '@[930px]:hidden', full: 'hidden @[930px]:inline' },
+  { short: '@[1060px]:hidden', full: 'hidden @[1060px]:inline' },
+];
+
+/** A Paper Mono character's width as a share of the font size, rounded up. */
+const MONO = 0.62;
+const monoWidth = (chars: number, fontSize: number) => Math.ceil(chars * fontSize * MONO);
+
+function deltaLength(delta: Delta | null): number {
+  if (!delta) return 0;
+  if (delta.kind === 'new') return 3;
+  if (delta.kind === 'same') return 1;
+  return delta.places.toLocaleString('en-US').length + 2;
+}
+
+/** How wide the rank column must be for the longest rank and move shown. */
+function rankColumn(rows: BoardRow[], baseline: boolean) {
+  let rank = 2;
+  let delta = 0;
+  for (const r of rows) {
+    rank = Math.max(rank, points(r.rank).length + 1);
+    delta = Math.max(delta, deltaLength(rowDelta(r, baseline)));
+  }
+  const table = monoWidth(rank, 17) + (delta ? 10 + monoWidth(delta, 12) : 0);
+  return {
+    phone: Math.max(44, monoWidth(rank, 15), monoWidth(delta, 11)),
+    narrow: Math.max(baseline ? 92 : 68, table),
+    wide: Math.max(baseline ? 112 : 76, table),
+  };
+}
+
+function Tag({ children, className }: { children: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        'flex-none border px-[5px] py-px font-mono text-[10px] tracking-[0.12em] uppercase',
+        className
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** "+1,284" in green; a zero or a loss is shown as it is. */
+function Week({ value, className }: { value: number; className?: string }) {
+  return (
+    <span
+      className={cn(
+        value > 0 ? 'text-success' : value < 0 ? 'text-danger' : 'text-rock/60',
+        className
+      )}
+    >
+      {value > 0 && '+'}
+      {points(value)}
+      <span className="sr-only"> this week</span>
+    </span>
+  );
+}
+
+function Top10Divider() {
+  return (
+    <li aria-hidden className="relative flex h-11 items-center justify-center @[640px]:h-12">
+      <div className="lb-d50 absolute inset-x-0 top-[13px] h-[18px] text-amber-200 opacity-30 @[640px]:top-3 @[640px]:h-6" />
+      <span className="relative border border-amber-200/50 bg-background px-2.5 py-[3px] text-[10px] tracking-[0.22em] text-amber-200 uppercase @[640px]:px-3.5 @[640px]:py-1 @[640px]:text-[11px] @[640px]:tracking-[0.24em]">
+        Top {TOP_N}
+      </span>
+    </li>
+  );
+}
+
+function Skipped({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <li
+      className={cn(
+        'flex h-10 items-center justify-center font-mono text-xs tracking-[0.3em] text-rock/60 tabular-nums',
+        LINE
+      )}
+    >
+      <span aria-hidden>· · ·&nbsp;</span>
+      {count.toLocaleString('en-US')} more
+      <span aria-hidden>&nbsp;· · ·</span>
+    </li>
+  );
+}
+
+export function BoardTable({
+  rows,
+  error,
+  fading,
+  pinned,
+  me,
+  find,
+  baseline,
+  boardEpoch,
+  showSeasonWeekColumn,
+  showSource,
+  leaderPoints,
+  rowRef,
+  emptyTitle,
+}: {
+  /** The page being shown; undefined while it loads. */
+  rows: BoardRow[] | undefined;
+  error: boolean;
+  /** The previous page is still up while the next one loads. */
+  fading: boolean;
+  /** The rows around `me` when it isn't on this page. */
+  pinned: Pinned | null;
+  /** The connected wallet. */
+  me: string | undefined;
+  /** The searched wallet. */
+  find: string | null;
+  /** Rank moves exist on this board. */
+  baseline: boolean;
+  boardEpoch: number | null;
+  /** "This week" is a number of its own, not the same as "Points". */
+  showSeasonWeekColumn: boolean;
+  showSource: boolean;
+  /** Rank 1's points: the scale of the bar behind each row. */
+  leaderPoints: number | undefined;
+  rowRef?: (wallet: string, el: HTMLElement | null) => void;
+  emptyTitle: string;
+}) {
+  if (error) return <Notice title="Couldn't load the leaderboard.">Try again in a minute.</Notice>;
+  if (rows?.length === 0) return <Notice title={emptyTitle} />;
+
+  const extra = rows ? (pinned?.rows ?? []) : [];
+  const rank = rankColumn([...(rows ?? []), ...extra], baseline);
+  const columns = (rankWidth: number, w: typeof WIDE) =>
+    [
+      `${rankWidth}px`,
+      'minmax(0,1fr)',
+      showSource && `${w.source}px`,
+      showSeasonWeekColumn && `${w.week}px`,
+      `${w.points}px`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  const vars = {
+    '--lb-rank-sm': `${rank.phone}px`,
+    '--lb-cols': columns(rank.narrow, NARROW),
+    '--lb-cols-wide': columns(rank.wide, WIDE),
+  } as CSSProperties;
+  const address = ADDRESS[(showSource ? 1 : 0) + (showSeasonWeekColumn ? 1 : 0)];
+
+  const row = (r: BoardRow, bar: number) => {
+    const isMe = r.wallet === me;
+    const isFound = !isMe && r.wallet === find;
+    const source = showSource && r.top_source ? CATEGORY_LABELS[r.top_source] : undefined;
+    const week = showSeasonWeekColumn ? weekPoints(r, boardEpoch) : null;
+    return (
+      <li
+        key={r.wallet}
+        ref={el => {
+          rowRef?.(r.wallet, el);
+        }}
+        className={cn(
+          'relative isolate transition-colors duration-150',
+          GRID,
+          ROW_HEIGHT,
+          LINE,
+          isMe
+            ? 'bg-amber-200/10 shadow-[inset_3px_0_0_var(--color-amber-200)]'
+            : isFound
+              ? 'bg-lichen/10 shadow-[inset_3px_0_0_var(--color-lichen)]'
+              : 'hover:bg-rock/5'
+        )}
+      >
+        {bar > 0 && (
+          <div
+            aria-hidden
+            className={cn(
+              'absolute inset-y-0 right-0 -z-10 opacity-[0.08]',
+              r.rank <= 3 ? 'bg-amber-200' : 'bg-lichen'
+            )}
+            style={{ width: `${bar}%` }}
+          />
+        )}
+
+        <span className="flex flex-col font-mono leading-tight tabular-nums @[640px]:flex-row @[640px]:items-baseline @[640px]:gap-2.5">
+          <span
+            className={cn(
+              'text-[15px] @[640px]:text-[17px]',
+              r.rank <= 3 || isMe ? 'text-amber-200' : 'text-rock'
+            )}
+          >
+            #{points(r.rank)}
+          </span>
+          <DeltaTag delta={rowDelta(r, baseline)} className="text-[11px] @[640px]:text-xs" />
+        </span>
+
+        {/* In a phone row the link's ::after covers the row, so all of it opens the wallet. */}
+        <Link
+          to={walletPointsPath(r.wallet)}
+          className="flex min-w-0 items-center gap-3 self-stretch text-rock transition-colors duration-150 hover:text-amber-200 after:absolute after:inset-0 after:z-10 @[640px]:gap-3.5 @[640px]:after:hidden"
+        >
+          <PixelAlien wallet={r.wallet} className="w-[33px]" />
+          <span className="flex min-w-0 flex-col">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-mono text-sm">
+                <span className={address.short}>{shortAddress(r.wallet)}</span>
+                <span className={address.full}>{r.wallet}</span>
+              </span>
+              {isMe && <Tag className="border-amber-200/70 text-amber-200">You</Tag>}
+              {isFound && <Tag className="border-lichen/70 text-lichen">Found</Tag>}
+            </span>
+            {source && (
+              <span className="truncate text-xs text-rock/65 @[640px]:hidden">{source}</span>
+            )}
+          </span>
+        </Link>
+
+        {showSource && (
+          <span className="hidden truncate text-[13px] text-rock/72 @[640px]:block">{source}</span>
+        )}
+        {showSeasonWeekColumn && (
+          <span className="hidden text-right font-mono text-[13px] tabular-nums @[640px]:block">
+            {week !== null && <Week value={week} />}
+          </span>
+        )}
+        <span className="flex flex-col items-end font-mono leading-tight tabular-nums">
+          <span className="text-[15px] text-rock @[640px]:text-base">
+            {points(r.points)}
+            <span className="sr-only"> points</span>
+          </span>
+          {week !== null && <Week value={week} className="text-[11px] @[640px]:hidden" />}
+        </span>
+      </li>
+    );
+  };
+
+  return (
+    <div className="@container" style={vars}>
+      {/* The column names are for the eye; each row's values say what they are. */}
+      <div
+        aria-hidden
+        className={cn(
+          GRID,
+          'hidden border-b border-outline pb-2.5 text-[11px] tracking-[0.2em] text-rock/60 uppercase @[640px]:grid'
+        )}
+      >
+        <span>Rank</span>
+        <span>Wallet</span>
+        {showSource && <span>Top source</span>}
+        {showSeasonWeekColumn && <span className="text-right">This week</span>}
+        <span className="text-right">Points</span>
+      </div>
+
+      {!rows ? (
+        <div role="status" className={PHONE_TOP_RULE}>
+          <span className="sr-only">Loading the leaderboard…</span>
+          {Array.from({ length: 10 }, (_, i) => (
+            <div key={i} className={cn('flex items-center px-2.5 @[640px]:px-3', ROW_HEIGHT, LINE)}>
+              <Bone className="h-5 w-full" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ol
+          aria-label="Leaderboard"
+          className={cn('transition-opacity duration-150', PHONE_TOP_RULE, fading && 'opacity-60')}
+        >
+          {pinned?.where === 'above' && (
+            <>
+              {pinned.rows.map(r => row(r, 0))}
+              <Skipped count={pinned.skipped} />
+            </>
+          )}
+          {rows.flatMap((r, i) => {
+            const li = row(r, barPercent(r.points, leaderPoints));
+            return r.rank === TOP_N && i < rows.length - 1
+              ? [li, <Top10Divider key="top-10" />]
+              : [li];
+          })}
+          {pinned?.where === 'below' && (
+            <>
+              <Skipped count={pinned.skipped} />
+              {pinned.rows.map(r => row(r, 0))}
+            </>
+          )}
+        </ol>
+      )}
+    </div>
+  );
+}
