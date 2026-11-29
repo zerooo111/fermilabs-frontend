@@ -10,7 +10,10 @@ export interface NumberInputProps extends Omit<NumericFormatProps, 'customInput'
   label?: string;
   unit?: string;
   error?: string;
+  /** Classes for the wrapper around the label, field, unit and error. */
   className?: string;
+  /** Classes for the field itself. */
+  inputClassName?: string;
   /**
    * Turns on ArrowUp / ArrowDown stepping by this much (a tick, a lot size);
    * Shift steps ten at a time. The arithmetic is done on the field's text as
@@ -27,7 +30,7 @@ const setNativeValue = Object.getOwnPropertyDescriptor(
 )?.set;
 
 const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
-  ({ label, unit, error, className, name, step, onKeyDown, ...props }, ref) => {
+  ({ label, unit, error, className, inputClassName, name, step, onKeyDown, ...props }, ref) => {
     const { decimalScale, allowNegative = false, thousandSeparator = ',' } = props;
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -67,7 +70,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           id={name}
           name={name}
           customInput={Input}
-          className="tabular-nums"
+          className={cn('tabular-nums', inputClassName)}
           allowedDecimalSeparators={['.']}
           thousandSeparator=","
           allowNegative={false}

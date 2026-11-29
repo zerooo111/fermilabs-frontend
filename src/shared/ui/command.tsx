@@ -72,14 +72,17 @@ function CommandItem({
   );
 }
 
-/** Shown while nothing matches. Place it outside the list. */
+/**
+ * Shown while nothing matches. Place it outside the list. It is a live region
+ * that stays in the page, so its padding comes off while it is empty.
+ */
 function CommandEmpty({
   className,
   ...props
 }: WithClassName<React.ComponentProps<typeof CommandEmptyPart>>) {
   return (
     <CommandEmptyPart
-      className={cn('px-3 py-8 text-center text-xs text-rock/45', className)}
+      className={cn('px-3 py-8 text-center text-xs text-rock/45 empty:p-0', className)}
       {...props}
     />
   );

@@ -4,6 +4,10 @@
  * The value never passes through a float: both the field's text and the step
  * are read as integers at a fixed number of decimals, added, and written
  * back. So 0.1 + 0.2 is 0.3, and a price keeps every digit it had.
+ *
+ * `NumberInput` uses it for its `step` prop. Fields that are not a
+ * `NumberInput` import `stepDecimal` from this file (`number-input/step`),
+ * which has no React in it, so it also loads in plain unit tests.
  */
 
 /** Digits after the point in a plain decimal string ("0.050" -> 3). */
