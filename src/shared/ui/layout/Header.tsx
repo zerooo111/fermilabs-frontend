@@ -99,6 +99,15 @@ export function Header() {
           >
             Referrals
           </Link>
+          <Link
+            to="/leaderboard"
+            className={cn(
+              NAV_LINK,
+              location.pathname === '/leaderboard' ? 'text-rock' : 'text-rock/60'
+            )}
+          >
+            Leaderboard
+          </Link>
           {/* A connected wallet gets the points chip on the right instead; it's
               hidden below md, so the link stays there. */}
           <AlienLink walletKey={walletKey} />

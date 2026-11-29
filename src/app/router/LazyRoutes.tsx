@@ -27,6 +27,7 @@ export const VaultDetailPage = lazy(() => import('@/pages/vault-detail'));
 export const PointsPage = lazy(() => import('@/pages/points'));
 export const PointsDocsPage = lazy(() => import('@/pages/points/docs'));
 export const PointsDashboardPage = lazy(() => import('@/pages/points-dashboard'));
+export const LeaderboardPage = lazy(() => import('@/pages/leaderboard'));
 
 // Wrapper components with Suspense and ErrorBoundary
 export const LazyHomePage = () => (
@@ -96,6 +97,15 @@ export const LazyPointsDashboardPage = () => (
   <ErrorBoundary>
     <Suspense fallback={<TradingSkeleton />}>
       <PointsDashboardPage />
+      <HideBootSplash />
+    </Suspense>
+  </ErrorBoundary>
+);
+
+export const LazyLeaderboardPage = () => (
+  <ErrorBoundary>
+    <Suspense fallback={<LoadingPage />}>
+      <LeaderboardPage />
       <HideBootSplash />
     </Suspense>
   </ErrorBoundary>
