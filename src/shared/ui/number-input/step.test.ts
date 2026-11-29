@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepDecimal } from './step';
+import { sameDecimal, stepDecimal } from './step';
 
 const up = { direction: 1 as const };
 const down = { direction: -1 as const };
@@ -20,9 +20,14 @@ describe('stepDecimal', () => {
     expect(stepDecimal('10', { ...up, step: 0.5, multiplier: 10 })).toBe('15.0');
   });
 
-  it('treats an empty field as zero', () => {
-    expect(stepDecimal('', { ...up, step: 0.01 })).toBe('0.01');
+  it('leaves an empty field empty', () => {
+    // One tick is a real price: ArrowUp must not write it into a blank field.
+    expect(stepDecimal('', { ...up, step: 0.01 })).toBeNull();
+    expect(stepDecimal('', { ...down, step: 0.01 })).toBeNull();
+    expect(stepDecimal('  ', { ...up, step: 1, multiplier: 10 })).toBeNull();
     expect(stepDecimal('.', { ...up, step: 1 })).toBeNull();
+    // A typed zero is a value, and steps.
+    expect(stepDecimal('0', { ...up, step: 0.5 })).toBe('0.5');
   });
 
   it('stops at zero unless negatives are allowed', () => {
@@ -49,5 +54,30 @@ describe('stepDecimal', () => {
 
   it('handles values beyond the safe integer range', () => {
     expect(stepDecimal('9007199254740993', { ...up, step: 1 })).toBe('9007199254740994');
+  });
+});
+
+describe('sameDecimal', () => {
+  it('ignores the trailing zeros a step up and back leaves', () => {
+    expect(sameDecimal('59000.0', '59000')).toBe(true);
+    expect(sameDecimal('1.5000', '1.5')).toBe(true);
+    expect(sameDecimal('0.10', '.1')).toBe(true);
+  });
+
+  it('tells different numbers apart, to the last digit', () => {
+    expect(sameDecimal('59000.5', '59000')).toBe(false);
+    expect(sameDecimal('9007199254740993', '9007199254740992')).toBe(false);
+    expect(sameDecimal('0.000000000000000001', '0')).toBe(false);
+  });
+
+  it('counts an empty field as zero', () => {
+    expect(sameDecimal('', '')).toBe(true);
+    expect(sameDecimal('', '0.0')).toBe(true);
+    expect(sameDecimal('', '59000')).toBe(false);
+  });
+
+  it('compares anything else as text', () => {
+    expect(sameDecimal('1e-7', '1e-7')).toBe(true);
+    expect(sameDecimal('1e-7', '0.0000001')).toBe(false);
   });
 });

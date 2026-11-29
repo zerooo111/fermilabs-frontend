@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { TabActive, TabHover, TabStrip, useTabStripItem } from '@/shared/ui/tab-strip';
 import { calculatePerpMargin } from '@/shared/lib/margin-calculator';
+import { typeInto } from '@/shared/ui/number-input/step';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { HealthBar } from '@/shared/ui/health-bar';
@@ -85,7 +86,7 @@ function Field({
   action?: React.ReactNode;
   id: string;
   invalid?: boolean;
-  /** One tick. ArrowUp / ArrowDown move the value by it, Shift by ten; without it the arrows do nothing special. */
+  /** One tick. ArrowUp / ArrowDown move a value already in the field by it, Shift by ten; without it the arrows do nothing special. */
   step?: string | null;
 }) {
   return (
@@ -104,11 +105,12 @@ function Field({
         value={value}
         onValueChange={v => onChange(v.value || '')}
         onKeyDown={event => {
-          // Stepped on the text, as integers, then handed on exactly as typed text is
+          // Stepped on the text, as integers, then written as typed text is,
+          // which leaves the caret after the new number, not inside it
           const next = stepFieldValue(value, event, step, decimals);
           if (next === null) return;
           event.preventDefault();
-          onChange(next);
+          typeInto(event.currentTarget, next);
         }}
         decimalScale={decimals}
         allowNegative={false}
@@ -574,6 +576,7 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
         <div className="flex items-center justify-between">
           <label className="flex items-center gap-2 text-xs text-rock/70 transition-colors hover:text-rock">
             <Checkbox
+              toggleOnEnter
               checked={f.formState.reduceOnly}
               onCheckedChange={reduceOnly => f.setFormState(prev => ({ ...prev, reduceOnly }))}
             />
@@ -623,7 +626,12 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
           // The tooltip renders next to its trigger, so the label is the
           // trigger and sits beside the checkbox it names, not around it
           <div className="flex items-center gap-2 self-start text-xs text-rock/70 transition-colors hover:text-rock">
-            <Checkbox id={sltpId} checked={f.enableSLTP} onCheckedChange={toggleSLTP} />
+            <Checkbox
+              id={sltpId}
+              toggleOnEnter
+              checked={f.enableSLTP}
+              onCheckedChange={toggleSLTP}
+            />
             <Tooltip>
               <TooltipTrigger asChild>
                 <label

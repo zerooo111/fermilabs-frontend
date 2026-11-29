@@ -87,9 +87,11 @@ describe('stepFieldValue', () => {
     expect(stepFieldValue('1.5', { ...down, shiftKey: true }, '0.01', 9)).toBe('1.40');
   });
 
-  it('starts an empty field from zero and never goes below it', () => {
-    expect(stepFieldValue('', up, '0.01', 9)).toBe('0.01');
-    expect(stepFieldValue('', down, '0.01', 9)).toBe('0.00');
+  it('leaves an empty field empty and never goes below zero', () => {
+    // An empty limit price plus ArrowUp must not become a price of one tick.
+    expect(stepFieldValue('', up, '0.01', 9)).toBeNull();
+    expect(stepFieldValue('', down, '0.01', 9)).toBeNull();
+    expect(stepFieldValue('', { ...up, shiftKey: true }, '0.5', 6)).toBeNull();
     expect(stepFieldValue('0.004', down, '0.01', 9)).toBe('0.000');
   });
 
@@ -113,7 +115,7 @@ describe('stepFieldValue', () => {
   it('writes text the form accepts', () => {
     // useOrderForm.handleInputChange rejects anything else for TP and SL.
     const accepted = /^\d*\.?\d*$/;
-    for (const value of ['', '0', '152.34', '0.004', '64250.5']) {
+    for (const value of ['0', '152.34', '0.004', '64250.5']) {
       for (const press of [up, down, { ...up, shiftKey: true }, { ...down, shiftKey: true }]) {
         expect(stepFieldValue(value, press, '0.01', 6)).toMatch(accepted);
       }

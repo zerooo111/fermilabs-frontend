@@ -13,6 +13,11 @@ type CheckboxProps = Omit<
   defaultChecked?: boolean;
   /** Runs with the new state. Always a boolean. */
   onCheckedChange?: (checked: boolean) => void;
+  /**
+   * Also toggle on Enter. Only for a checkbox outside any form, where Enter
+   * has nothing to submit: the trade ticket's options have always answered it.
+   */
+  toggleOnEnter?: boolean;
 };
 
 /**
@@ -28,10 +33,22 @@ type CheckboxProps = Omit<
  * Keep popups (tooltips, popovers) outside that label: popup content renders
  * in place, and anything inside a label belongs to the label.
  */
-function Checkbox({ className, onCheckedChange, ...props }: CheckboxProps) {
+function Checkbox({
+  className,
+  onCheckedChange,
+  toggleOnEnter = false,
+  onKeyDown,
+  ...props
+}: CheckboxProps) {
   return (
     <CheckboxRoot
       onCheckedChange={next => onCheckedChange?.(next === true)}
+      onKeyDown={event => {
+        onKeyDown?.(event);
+        // The checkbox itself keeps Enter for its form and never toggles on it;
+        // a click goes through its own press, so disabled and read-only hold
+        if (toggleOnEnter && event.key === 'Enter' && !event.repeat) event.currentTarget.click();
+      }}
       className={cn(
         'grid size-3.5 shrink-0 cursor-pointer place-items-center border border-rock/40 text-background transition-colors',
         'hover:border-rock/70 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200',

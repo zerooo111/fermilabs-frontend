@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { NumberInput } from '@/shared/ui/number-input';
+import { sameDecimal } from '@/shared/ui/number-input/step';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { formatPrice } from '@/features/orderbook-view/lib/processOrderbook';
 import { useReplaceTriggerLegs } from '@/features/order-placement/lib/useReplaceTriggerLegs';
@@ -73,7 +74,10 @@ export function PositionTriggerEditor({
         : null;
   // ArrowUp / ArrowDown move a price by one tick, Shift by ten
   const step = priceTick(market) ?? undefined;
-  const unchanged = stopLoss === current('stop_loss') && takeProfit === current('take_profit');
+  // By value: a step up and back leaves "59000.0", which is still 59000, and
+  // saving it would sign a new leg and a cancel for the price already set
+  const unchanged =
+    sameDecimal(stopLoss, current('stop_loss')) && sameDecimal(takeProfit, current('take_profit'));
 
   const handleSave = async () => {
     setSaving(true);

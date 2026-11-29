@@ -3,7 +3,7 @@ import { NumericFormat, NumericFormatProps } from 'react-number-format';
 import { Input } from '../input';
 import { Label } from '../label';
 import { cn } from '@/lib/utils';
-import { stepDecimal } from './step';
+import { stepDecimal, typeInto } from './step';
 
 export interface NumberInputProps extends Omit<NumericFormatProps, 'customInput' | 'step'> {
   name?: string;
@@ -24,11 +24,6 @@ export interface NumberInputProps extends Omit<NumericFormatProps, 'customInput'
   step?: number | string;
 }
 
-const setNativeValue = Object.getOwnPropertyDescriptor(
-  typeof HTMLInputElement === 'undefined' ? {} : HTMLInputElement.prototype,
-  'value'
-)?.set;
-
 const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
   ({ label, unit, error, className, inputClassName, name, step, onKeyDown, ...props }, ref) => {
     const { decimalScale, allowNegative = false, thousandSeparator = ',' } = props;
@@ -39,7 +34,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const input = event.currentTarget;
-      if (input.disabled || input.readOnly || !setNativeValue) return;
+      if (input.disabled || input.readOnly) return;
 
       const separator = thousandSeparator === true ? ',' : thousandSeparator;
       const plain = separator ? input.value.split(separator).join('') : input.value;
@@ -52,11 +47,10 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
       });
       if (next === null) return;
 
-      // Keep the caret from jumping to the start or end, then hand the new
-      // text to the field as if it had been typed.
+      // Keep the arrow from moving the caret to the start or end, then hand
+      // the new text to the field as if it had been typed.
       event.preventDefault();
-      setNativeValue.call(input, next);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
+      typeInto(input, next);
     };
 
     return (

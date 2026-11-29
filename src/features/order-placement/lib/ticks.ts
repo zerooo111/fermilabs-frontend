@@ -74,8 +74,9 @@ export interface StepKey {
 
 /**
  * The field's next text for a key press, or null when the press is not a step:
- * any key but ArrowUp / ArrowDown, a modifier other than Shift, no tick, or a
- * value or tick that does not fit the field's decimals. Shift steps ten ticks.
+ * any key but ArrowUp / ArrowDown, a modifier other than Shift, no tick, an
+ * empty field (the arrows never write a price nobody typed), or a value or
+ * tick that does not fit the field's decimals. Shift steps ten ticks.
  * `value` is the unformatted text (no grouping commas); never goes below zero.
  */
 export function stepFieldValue(
