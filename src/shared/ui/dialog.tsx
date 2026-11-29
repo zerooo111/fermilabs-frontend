@@ -12,7 +12,14 @@ import {
 import { X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { dialogMotion, dialogSurface, popupBackdrop, popupReset } from './popup';
+import {
+  dialogCentre,
+  dialogMotion,
+  dialogSurface,
+  popupBackdrop,
+  popupReset,
+  sheetLayout,
+} from './popup';
 
 /** The dialog's `modal` setting, so the content knows whether to dim the page. */
 const ModalContext = React.createContext<NonNullable<DialogProps['modal']>>(true);
@@ -25,6 +32,9 @@ const ModalContext = React.createContext<NonNullable<DialogProps['modal']>>(true
  *
  * `modal={false}` puts the dialog beside the page: no backdrop, the page stays
  * usable, and an outside press closes it only with `closeOnOutsidePress`.
+ *
+ * `presentation="auto"` shows the same content as a bottom sheet on small
+ * touch screens; `DialogContent` is styled for both.
  */
 function Dialog(props: DialogProps) {
   return (
@@ -91,8 +101,10 @@ function DialogContent({
         className={cn(
           popupReset,
           dialogSurface,
+          dialogCentre,
           dialogMotion,
-          'fixed top-1/2 left-1/2 grid w-full max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 p-5 outline-none',
+          sheetLayout,
+          'grid w-full max-w-md gap-4 p-5 outline-none',
           className
         )}
         {...props}

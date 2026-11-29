@@ -83,7 +83,7 @@ function FlpActions({
         }}
       >
         {side && (
-          <DialogContent className="max-w-md gap-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:translate-y-0 max-sm:overflow-y-auto">
+          <DialogContent className="max-w-md gap-0 p-0 max-sm:max-h-[92dvh] max-sm:overflow-y-auto max-sm:data-[presentation=dialog]:top-auto max-sm:data-[presentation=dialog]:bottom-0 max-sm:data-[presentation=dialog]:translate-y-0">
             <DialogHeader className="flex-row items-center gap-3 border-b border-outline px-4 py-3 text-left">
               <VaultMark vault={vault} size="sm" />
               <div className="flex min-w-0 flex-col gap-1">
