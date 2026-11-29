@@ -26,8 +26,6 @@
     "@noble/curves": "^1.9.7",
     "@phosphor-icons/react": "^2.1.10",
     "@privy-io/react-auth": "^3.46.0",
-    "@radix-ui/react-dialog": "^1.1.6",
-    "@radix-ui/react-slider": "^1.3.6",
     "@solana-program/memo": "^0.15.0",
     "@solana-program/system": "^0.15.0",
     "@solana-program/token": "^0.17.0",
