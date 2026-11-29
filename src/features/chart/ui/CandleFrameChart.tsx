@@ -11,7 +11,7 @@
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createChartGroup, type ChartApi } from 'candleframe/chart';
 import type { Candle, ChartType } from 'candleframe/core';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { cn } from '@/lib/utils';
 import {
   GRID_PRESETS,

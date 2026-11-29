@@ -1,5 +1,5 @@
 import { showOrderToast } from '@/features/order-placement/lib/showOrderToast';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import axios from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
 import posthog from 'posthog-js';

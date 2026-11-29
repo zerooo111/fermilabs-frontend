@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Check, Copy, Download, Link2, Loader2, Share } from 'lucide-react';
 import { XLogo } from '@phosphor-icons/react';
 import posthog from 'posthog-js';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';

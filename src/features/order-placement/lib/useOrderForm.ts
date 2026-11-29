@@ -6,7 +6,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 
 import { MarginMode, OrderSide } from '@/features/order-placement/lib/PerpLimitOrderIntent';
 import { getTokenDecimals } from '@/shared/lib/token-decimals';

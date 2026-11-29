@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
 import { XLogo } from '@phosphor-icons/react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { cn } from '@/shared/lib/utils';
 import {
   CAN_COPY_IMAGE,

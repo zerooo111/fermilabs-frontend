@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { ChartApi, PriceLine } from 'candleframe/chart';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import type { ChartPosition, TriggerKind } from '@/features/chart/ui/PositionLines';
 
 const LABEL: Record<TriggerKind, string> = { stop_loss: 'SL', take_profit: 'TP' };

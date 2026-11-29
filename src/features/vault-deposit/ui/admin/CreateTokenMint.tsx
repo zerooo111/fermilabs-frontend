@@ -4,7 +4,7 @@ import { createMint } from '../../../../shared/lib/solana/helpers';
 import { Button } from '../../../../shared/ui/button';
 import { PublicKey } from '@solana/web3.js';
 import { useVaultClient } from '../../lib/useVaultProgram';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 
 export function CreateTokenMintFlow() {
   const [tokenMint, setTokenMint] = useState<PublicKey | null>(null);

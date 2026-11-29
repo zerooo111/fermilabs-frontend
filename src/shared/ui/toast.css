@@ -1,0 +1,117 @@
+/* Toast stack, for the regions in toast.tsx.
+
+   UI SDK's ToastRegion shows in the browser's top layer (above modal dialogs
+   and their backdrops) and hands each toast its place in the stack as CSS
+   variables; laying the stack out is ours. Collapsed, the newest toast sits in
+   front and the two behind peek out above it; the stack fans out while the
+   pointer or focus is inside.
+
+   The library only positions the region (its edge and alignment), in the
+   `ui-sdk` layer. The region is a popover, so the browser's popover box
+   (centred by auto margins, bordered, padded, opaque, scrollable) is cleared
+   here. */
+.toast-stack {
+  --toast-gap: 14px;
+  --toast-edge: 32px;
+  top: auto;
+  width: var(--toast-width, 356px);
+  max-width: calc(100vw - 2rem);
+  height: var(--toast-front-height);
+  margin: 0 0 var(--toast-edge);
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+}
+
+.toast-stack[data-align='center'] {
+  right: auto;
+}
+
+.toast-stack[data-align='end'] {
+  left: auto;
+  margin-inline-end: var(--toast-edge);
+}
+
+.toast-stack[data-expanded] {
+  height: calc(var(--toast-stack-height) + (var(--toast-count) - 1) * var(--toast-gap));
+}
+
+/* Keeps the pointer inside the region while it crosses the gap between
+   fanned-out toasts, so the stack does not collapse under it. */
+.toast-stack[data-expanded]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+@media (max-width: 600px) {
+  .toast-stack {
+    --toast-edge: 16px;
+  }
+}
+
+.toast-item {
+  --y: calc(var(--toast-index) * var(--toast-gap) * -1);
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: calc(100 - var(--toast-index));
+  height: var(--toast-height);
+  transform-origin: bottom center;
+  translate: var(--toast-swipe-x, 0px) calc(var(--y) + var(--toast-swipe-y, 0px));
+  scale: calc(1 - var(--toast-index) * 0.05);
+  transition-property: translate, scale, opacity, height;
+  transition-duration: 400ms;
+  transition-timing-function: ease;
+  /* So a drag that starts on text swipes the toast instead of selecting. */
+  user-select: none;
+  touch-action: none;
+}
+
+/* Behind the front toast: its height, and only the sheet showing. */
+.toast-item:not([data-front], [data-expanded]) {
+  height: var(--toast-front-height);
+}
+
+.toast-item > * {
+  transition: opacity 400ms ease;
+}
+
+.toast-item:not([data-front], [data-expanded]) > * {
+  opacity: 0;
+}
+
+.toast-item[data-expanded] {
+  --y: calc(-1 * (var(--toast-offset) + var(--toast-index) * var(--toast-gap)));
+  scale: 1;
+}
+
+.toast-item[data-starting-style] {
+  transition: none;
+}
+
+.toast-item[data-starting-style][data-front],
+.toast-item[data-ending-style][data-front] {
+  --y: 100%;
+}
+
+.toast-item:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+.toast-item[data-swiping] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-item {
+    transition-property: opacity;
+  }
+
+  .toast-item[data-starting-style][data-front],
+  .toast-item[data-ending-style][data-front] {
+    --y: 0px;
+  }
+}

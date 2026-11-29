@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IChartApi, IPriceLine, ISeriesApi } from 'lightweight-charts';
 import { LineStyle } from 'lightweight-charts';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

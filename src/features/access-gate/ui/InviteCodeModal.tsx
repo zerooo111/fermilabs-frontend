@@ -4,7 +4,7 @@ import { WalletError } from '@solana/wallet-adapter-base';
 import { useAtom, useAtomValue } from 'jotai';
 import { Loader2, Wallet } from 'lucide-react';
 import { Atom, Key, ArrowRight } from '@phosphor-icons/react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import posthog from 'posthog-js';
 import bs58 from 'bs58';
 

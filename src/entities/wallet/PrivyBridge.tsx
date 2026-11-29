@@ -7,7 +7,7 @@
  * Renders nothing; mount once inside both PrivyProvider and WalletProvider.
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { usePrivy } from '@privy-io/react-auth';
 import { useSignMessage, useSignTransaction, useWallets } from '@privy-io/react-auth/solana';
 import { useWallet } from '@solana/wallet-adapter-react';

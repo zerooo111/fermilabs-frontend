@@ -3,7 +3,7 @@
  * React error boundary component for graceful error handling
  */
 import { Component, ReactNode, ErrorInfo } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import posthog from 'posthog-js';
 import { hideBootSplash } from '@/shared/lib/boot-splash';
 

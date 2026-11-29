@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useSetAtom } from 'jotai';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import posthog from 'posthog-js';
 import { Button } from '@/shared/ui/button';
 import {

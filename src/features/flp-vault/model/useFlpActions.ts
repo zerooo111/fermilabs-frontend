@@ -20,7 +20,7 @@ import {
   type TransactionInstruction,
 } from '@solana/web3.js';
 import bs58 from 'bs58';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 
 import { assertEnoughSol, readLamports } from '@/shared/lib/solana/gas';
 

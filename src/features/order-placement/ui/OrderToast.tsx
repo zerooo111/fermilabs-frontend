@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { CheckCircle2, Copy, ExternalLink, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { solanaExplorerTxUrl } from '@/shared/config/constants';

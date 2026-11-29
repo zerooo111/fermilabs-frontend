@@ -6,7 +6,7 @@ import { useLogin, usePrivy, type LinkedAccountWithMetadata } from '@privy-io/re
 import { useExportWallet } from '@privy-io/react-auth/solana';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useCallback, useMemo, useRef } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { privyWalletAdapter } from './PrivyWalletAdapter';
 import { privyAppId } from './privyConfig';
 

@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { ArrowsClockwise, X } from '@phosphor-icons/react';
 
 /** Bottom-right card offering a reload when a newer deploy is live. */

@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { useAtom } from 'jotai';
 import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Plus, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import posthog from 'posthog-js';
 
 import { Button } from '@/shared/ui/button';

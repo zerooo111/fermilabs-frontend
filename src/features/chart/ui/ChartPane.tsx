@@ -16,7 +16,7 @@ import {
   type DrawingPatch,
 } from 'candleframe/core';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { cn } from '@/lib/utils';
 import { Button } from '@/shared/ui/button';
 import type { HarnessMarketConversionParams } from '@/shared/lib/harness-market';

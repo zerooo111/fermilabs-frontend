@@ -9,7 +9,7 @@
 import { PrivyProvider } from '@privy-io/react-auth';
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
 import { config } from '@/shared/config/constants';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { privyWalletAdapter } from './PrivyWalletAdapter';
 import { PrivyBridge } from './PrivyBridge';
 import { privyAppId, privyProviderProps } from './privyConfig';

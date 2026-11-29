@@ -11,7 +11,7 @@ import { useCallback, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useAtom, useSetAtom } from 'jotai';
 import posthog from 'posthog-js';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { portfolioActiveTabAtom } from '@/entities/market';
 import { useOneClick } from '@/features/one-click';
 import { usePerps } from '@/features/order-placement/lib/usePerps';

@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { OrderToast } from '@/features/order-placement/ui/OrderToast';
 
 export function showOrderToast(title: string, txSignature?: string, acceptedLatencyMs?: number) {
@@ -11,10 +11,6 @@ export function showOrderToast(title: string, txSignature?: string, acceptedLate
         acceptedLatencyMs={acceptedLatencyMs}
       />
     ),
-    {
-      duration: 10_000,
-      unstyled: true,
-      style: { padding: 0, background: 'transparent', border: 'none' },
-    }
+    { duration: 10_000 }
   );
 }

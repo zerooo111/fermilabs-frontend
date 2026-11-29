@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { Check, ChevronDown, Copy, Link2, Loader2, Plus, Sparkles } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import posthog from 'posthog-js';
 
 import { Button } from '@/shared/ui/button';

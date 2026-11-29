@@ -10,7 +10,7 @@ import { useAnchorWallet, useConnection, useWallet } from '@solana/wallet-adapte
 import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import posthog from 'posthog-js';
 import { Button } from '@/shared/ui/button';
 import {

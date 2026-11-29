@@ -22,7 +22,7 @@ import { usePerps } from '@/features/order-placement/lib/usePerps';
 import { useSimulate } from '@/features/order-placement/lib/useSimulate';
 import { warmSimulate } from '@/features/order-placement/lib/simulateApi';
 import { calculatePerpMargin } from '@/shared/lib/margin-calculator';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/shared/ui/tooltip';
 import { useMarketStats } from '@/shared/hooks/useMarketStats';
 import { accountMetricsAtom } from '@/shared/api/sse-atoms';
