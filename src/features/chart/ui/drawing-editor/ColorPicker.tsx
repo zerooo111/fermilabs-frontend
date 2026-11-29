@@ -5,6 +5,7 @@
  */
 import { memo, useEffect, useRef } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { ToolbarButton } from '@/shared/ui/toolbar';
 import { cn } from '@/lib/utils';
 import { DRAWING_COLORS, toHex6 } from '@/features/chart/lib/drawing-colors';
 
@@ -14,9 +15,18 @@ interface ColorPickerProps {
   onChange: (color: string) => void;
   disabled?: boolean;
   className?: string;
+  /** Set inside a `Toolbar`: the swatch joins its arrow keys instead of adding a tab stop. */
+  toolbar?: boolean;
 }
 
-function ColorPickerComponent({ label, value, onChange, disabled, className }: ColorPickerProps) {
+function ColorPickerComponent({
+  label,
+  value,
+  onChange,
+  disabled,
+  className,
+  toolbar = false,
+}: ColorPickerProps) {
   const customRef = useRef<HTMLInputElement>(null);
   const latest = useRef(onChange);
   latest.current = onChange;
@@ -35,11 +45,12 @@ function ColorPickerComponent({ label, value, onChange, disabled, className }: C
   return (
     <Popover modal={false}>
       <PopoverTrigger
+        render={toolbar ? <ToolbarButton /> : undefined}
         disabled={disabled}
         aria-label={label}
         title={label}
         className={cn(
-          'inline-flex size-7 items-center justify-center outline-none transition-colors hover:bg-rock/10 disabled:pointer-events-none disabled:opacity-30 data-open:bg-rock/10',
+          'inline-flex size-7 items-center justify-center transition-colors hover:bg-rock/10 focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-amber-200 disabled:pointer-events-none disabled:opacity-30 data-open:bg-rock/10',
           className
         )}
       >

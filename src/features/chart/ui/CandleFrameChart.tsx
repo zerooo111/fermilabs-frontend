@@ -11,6 +11,7 @@
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createChartGroup, type ChartApi } from 'candleframe/chart';
 import type { Candle, ChartType } from 'candleframe/core';
+import { registerShortcut } from '@ui-sdk/react/shortcuts';
 import { toast } from '@/shared/ui/toast';
 import { cn } from '@/lib/utils';
 import {
@@ -209,24 +210,15 @@ function CandleFrameChartComponent({
   }, []);
 
   // ── Keyboard shortcuts: 1..6 switch the active pane's timeframe ─────────
+  // Registered with the shared shortcut registry, so they pause under modals
+  // and while typing in a field.
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      const target = e.target as HTMLElement | null;
-      if (target) {
-        const tag = target.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
-          return;
-        }
-      }
-      const next = TIMEFRAME_SHORTCUTS[e.key];
-      if (next) {
-        e.preventDefault();
-        handleIntervalChange(next);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    const offs = Object.entries(TIMEFRAME_SHORTCUTS).map(([key, timeframe]) =>
+      registerShortcut(key, () => handleIntervalChange(timeframe), {
+        description: `Chart timeframe ${timeframe}`,
+      })
+    );
+    return () => offs.forEach(off => off());
   }, [handleIntervalChange]);
 
   // ── Fullscreen ────────────────────────────────────────────────────────────

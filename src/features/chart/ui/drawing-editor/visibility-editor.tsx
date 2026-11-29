@@ -15,7 +15,9 @@ import {
   type DrawingVisibilityUnitInfo,
 } from 'candleframe/core';
 import { cn } from '@/lib/utils';
-import { SECTION_HEADING, countFromDraft } from '@/features/chart/lib/drawing-settings';
+import { SECTION_HEADING } from '@/features/chart/lib/drawing-settings';
+import { Checkbox } from '@/shared/ui/checkbox';
+import { SettingNumberInput } from './DrawingSettingFields';
 import { orderedRange, visibilityRangeOf } from '@/features/chart/lib/drawing-visibility';
 import type { DrawingEditorProps } from './types';
 
@@ -41,30 +43,16 @@ function CountField({
   disabled: boolean;
   onCommit: (value: number) => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft === null) return;
-    const next = countFromDraft(draft, min, max);
-    setDraft(null);
-    if (next !== null && next !== value) onCommit(next);
-  };
   return (
-    <input
-      type="number"
-      inputMode="numeric"
-      aria-label={label}
+    <SettingNumberInput
+      label={label}
+      value={value}
       min={min}
       max={max}
       step={1}
       disabled={disabled}
-      value={draft ?? String(value)}
-      onChange={e => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={e => {
-        if (e.key === 'Enter') commit();
-        if (e.key === 'Escape') setDraft(null);
-      }}
-      className="h-7 w-full min-w-0 border border-outline bg-background px-2 text-right font-mono text-xs text-rock outline-none focus:border-rock/40 disabled:opacity-40"
+      className="w-full min-w-0"
+      onCommit={onCommit}
     />
   );
 }
@@ -102,11 +90,9 @@ function DrawingVisibilityEditorComponent({ chart, drawing, update }: DrawingEdi
                   active && 'text-rock'
                 )}
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={range.enabled}
-                  onChange={e => commit(info, { ...range, enabled: e.target.checked })}
-                  className="size-3.5 accent-[var(--color-primary)]"
+                  onCheckedChange={enabled => commit(info, { ...range, enabled })}
                 />
                 {info.label}
                 {active && (

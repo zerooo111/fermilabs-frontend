@@ -9,7 +9,10 @@ import { memo, type ReactNode } from 'react';
 import { PerpsTimeframe, PerpsPriceSource } from '@/features/chart/lib/perps-chart';
 import { CHART_TYPES, type ChartType } from 'candleframe/core';
 import { CHART_TYPE_ICONS } from '@/features/chart/lib/chart-type-icons';
-import { TabStrip, TabStripItem } from '@/shared/ui/tab-strip';
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
+import { TabStrip, TabHover, TabActive, useTabStripItem } from '@/shared/ui/tab-strip';
+import { Toolbar, ToolbarButton, ToolbarSeparator } from '@/shared/ui/toolbar';
+import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +53,35 @@ const CHART_TYPE_GROUPS = CHART_TYPES.filter(t => t.id !== 'footprint').reduce<
 }, []);
 
 const TRIGGER =
-  'inline-flex h-6 items-center gap-1 px-1.5 text-[11px] text-rock/60 transition-colors hover:text-rock outline-none data-open:text-rock [&_svg]:shrink-0';
+  'inline-flex h-6 items-center gap-1 px-1.5 text-[11px] text-rock/60 transition-colors hover:text-rock data-open:text-rock [&_svg]:shrink-0';
+
+/** A timeframe cell: a radio in the group, with the shared motion pills as children. */
+function TimeframeItem({
+  label,
+  value,
+  active,
+}: {
+  label: string;
+  value: string;
+  active: boolean;
+}) {
+  const item = useTabStripItem(value);
+  return (
+    <SegmentedControlItem
+      value={value}
+      {...item.bind}
+      className={cn(
+        'relative isolate inline-flex h-6 min-w-7 cursor-pointer items-center justify-center px-1.5 font-mono text-[11px] tabular-nums tracking-normal whitespace-nowrap transition-colors duration-150',
+        'focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-amber-200',
+        active ? 'text-rock' : 'text-rock/50 hover:text-rock/85'
+      )}
+    >
+      <TabHover show={item.isHovered} stripId={item.stripId} />
+      <TabActive show={active} stripId={item.stripId} className="inset-0 h-auto -z-10 bg-rock/10" />
+      {label}
+    </SegmentedControlItem>
+  );
+}
 
 interface ChartToolbarProps {
   timeInterval: PerpsTimeframe;
@@ -78,34 +109,34 @@ function ChartToolbarComponent({
   const currentSource = PRICE_SOURCES.find(s => s.value === priceSource) ?? PRICE_SOURCES[0];
 
   return (
-    <div className="flex h-8 items-center border-b border-outline px-1">
-      {/* Timeframes: plain text, mono so widths line up; the active one is lit. */}
-      <TabStrip
-        id="chart-timeframe"
-        role="radiogroup"
-        aria-label="Timeframe"
-        active={timeInterval}
-        className="flex items-center"
-      >
-        {INTERVALS.map(({ label, value }) => (
-          <TabStripItem
-            key={value}
-            value={value}
-            role="radio"
-            onSelect={v => onIntervalChange(v as PerpsTimeframe)}
-            className="h-6 min-w-7 justify-center px-1.5 font-mono text-[11px] tabular-nums tracking-normal"
-            activeClassName="inset-0 h-auto -z-10 bg-rock/10"
-          >
-            {label}
-          </TabStripItem>
-        ))}
+    <Toolbar aria-label="Chart" className="h-8 border-b border-outline px-1">
+      {/* Timeframes: plain text, mono so widths line up; the active one is lit. Arrows move and pick. */}
+      <TabStrip id="chart-timeframe" active={timeInterval} className="flex items-center">
+        <SegmentedControl
+          aria-label="Timeframe"
+          value={timeInterval}
+          onValueChange={v => {
+            if (v != null) onIntervalChange(v as PerpsTimeframe);
+          }}
+          className="flex items-center"
+        >
+          {INTERVALS.map(({ label, value }) => (
+            <TimeframeItem
+              key={value}
+              label={label}
+              value={value}
+              active={value === timeInterval}
+            />
+          ))}
+        </SegmentedControl>
       </TabStrip>
 
-      <span className="mx-1.5 h-3.5 w-px bg-outline" aria-hidden />
+      <ToolbarSeparator className="mx-1.5 h-3.5" />
 
       {chartType && onChartTypeChange && (
         <DropdownMenu>
           <DropdownMenuTrigger
+            render={<ToolbarButton />}
             className={TRIGGER}
             aria-label={`Chart type: ${currentType.label}`}
             title={currentType.label}
@@ -140,6 +171,7 @@ function ChartToolbarComponent({
       {priceSource && onPriceSourceChange && (
         <DropdownMenu>
           <DropdownMenuTrigger
+            render={<ToolbarButton />}
             className={TRIGGER}
             aria-label="Price source"
             title={currentSource.title}
@@ -167,7 +199,7 @@ function ChartToolbarComponent({
 
       {actions && (
         <>
-          <span className="mx-1.5 h-3.5 w-px bg-outline" aria-hidden />
+          <ToolbarSeparator className="mx-1.5 h-3.5" />
           {actions}
         </>
       )}
@@ -181,7 +213,7 @@ function ChartToolbarComponent({
           <span>Refreshing</span>
         </div>
       )}
-    </div>
+    </Toolbar>
   );
 }
 

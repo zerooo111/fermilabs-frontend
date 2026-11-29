@@ -8,6 +8,8 @@ import { memo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { Drawing, DrawingOptionValue, DrawingSetting } from 'candleframe/core';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { NumberInput, NumberInputControl } from '@ui-sdk/react/number-input';
+import { Checkbox } from '@/shared/ui/checkbox';
 import { cn } from '@/lib/utils';
 import {
   SECTION_HEADING,
@@ -26,13 +28,81 @@ function stepDecimals(step: number | undefined) {
   return fraction.length;
 }
 
-interface DrawingNumberInputProps {
+interface SettingNumberInputProps {
   label: string;
   value: number;
   min: number;
   max: number;
   step?: number;
+  disabled?: boolean;
+  className?: string;
+  /** Extra attributes for the input, such as a data hook. */
+  inputProps?: Record<string, string | number>;
   onCommit: (value: number) => void;
+}
+
+const SETTING_INPUT =
+  'h-7 border border-outline bg-background px-2 text-right font-mono text-xs text-rock outline-hidden focus:border-rock/40 disabled:opacity-40';
+
+/**
+ * Number box for drawing and chart settings. UI SDK NumberInput: ArrowUp and
+ * ArrowDown step (Shift x10), the value is clamped to `min`..`max` and snapped
+ * to `step` when committed (blur or Enter); Escape puts back the saved value.
+ */
+export function SettingNumberInput({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  disabled,
+  className,
+  inputProps,
+  onCommit,
+}: SettingNumberInputProps) {
+  const [draft, setDraft] = useState<number | null>(value);
+  // Remounting drops the typed text when Escape or an empty commit reverts it.
+  const [epoch, setEpoch] = useState(0);
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setDraft(value);
+  }
+  const revert = () => {
+    setDraft(value);
+    setEpoch(n => n + 1);
+  };
+  return (
+    <NumberInput
+      key={epoch}
+      locale="en-US"
+      value={draft}
+      min={min}
+      max={max}
+      step={step}
+      format={{ maximumFractionDigits: stepDecimals(step) }}
+      disabled={disabled}
+      onValueChange={next => setDraft(next)}
+      onValueCommit={next => {
+        if (next === null || !Number.isFinite(next)) {
+          revert();
+          return;
+        }
+        const clamped = Number(Math.min(max, Math.max(min, next)).toFixed(stepDecimals(step)));
+        if (clamped !== value) onCommit(clamped);
+      }}
+    >
+      <NumberInputControl
+        aria-label={label}
+        inputMode={step % 1 === 0 ? 'numeric' : 'decimal'}
+        onKeyDown={e => {
+          if (e.key === 'Escape') revert();
+        }}
+        className={cn(SETTING_INPUT, className)}
+        {...inputProps}
+      />
+    </NumberInput>
+  );
 }
 
 /** Number box that commits on blur or Enter, clamped to `min`..`max`; Escape reverts. */
@@ -43,32 +113,23 @@ export function DrawingNumberInput({
   max,
   step,
   onCommit,
-}: DrawingNumberInputProps) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft === null) return;
-    const next = Number(draft);
-    setDraft(null);
-    if (draft.trim() === '' || !Number.isFinite(next)) return;
-    const clamped = Number(Math.min(max, Math.max(min, next)).toFixed(stepDecimals(step)));
-    if (clamped !== value) onCommit(clamped);
-  };
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onCommit: (value: number) => void;
+}) {
   return (
-    <input
-      type="number"
-      inputMode="decimal"
-      aria-label={label}
+    <SettingNumberInput
+      label={label}
+      value={value}
       min={min}
       max={max}
-      step={step ?? 'any'}
-      value={draft ?? String(value)}
-      onChange={e => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={e => {
-        if (e.key === 'Enter') commit();
-        if (e.key === 'Escape') setDraft(null);
-      }}
-      className="h-7 w-20 border border-outline bg-background px-2 text-right font-mono text-xs text-rock outline-none focus:border-rock/40"
+      step={step ?? 0.000001}
+      className="w-20"
+      onCommit={onCommit}
     />
   );
 }
@@ -87,12 +148,7 @@ export function DrawingSettingField({ field, drawing, update }: DrawingSettingFi
   if (field.kind === 'boolean') {
     return (
       <label className={cn(SETTING_ROW, 'cursor-pointer justify-start hover:text-rock')}>
-        <input
-          type="checkbox"
-          checked={value === true}
-          onChange={e => set(e.target.checked)}
-          className="size-3.5 accent-[var(--color-primary)]"
-        />
+        <Checkbox checked={value === true} onCheckedChange={set} />
         {field.label}
       </label>
     );
@@ -130,7 +186,7 @@ export function DrawingSettingField({ field, drawing, update }: DrawingSettingFi
               aria-label={`${field.label}: use drawing color`}
               title="Use drawing color"
               onClick={() => set('')}
-              className="inline-flex size-7 items-center justify-center text-rock/40 outline-none transition-colors hover:bg-rock/10 hover:text-rock focus-visible:text-rock"
+              className="inline-flex size-7 items-center justify-center text-rock/40 transition-colors hover:bg-rock/10 hover:text-rock focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-amber-200"
             >
               <RotateCcw className="size-3" strokeWidth={1.75} />
             </button>

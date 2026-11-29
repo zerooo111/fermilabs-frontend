@@ -4,7 +4,7 @@
  * `drawing.levels` empty means the tool's defaults, and `levelStyles[i]`
  * styles `levels[i]`, so every edit sends both together as one undo step.
  */
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
 import { drawingOption } from 'candleframe/core';
 import type { DrawingLevelStyle } from 'candleframe/core';
@@ -21,11 +21,12 @@ import {
   without,
 } from '@/features/chart/lib/drawing-levels';
 import { ColorPicker } from './ColorPicker';
-import { DrawingSettingFields } from './DrawingSettingFields';
+import { DrawingSettingFields, SettingNumberInput } from './DrawingSettingFields';
+import { Checkbox } from '@/shared/ui/checkbox';
 import type { DrawingEditorProps } from './types';
 
 const ACTION =
-  'h-7 border border-outline px-2 text-[11px] text-rock/70 outline-none transition-colors hover:bg-rock/10 hover:text-rock focus-visible:border-rock/40 disabled:pointer-events-none disabled:opacity-30';
+  'h-7 border border-outline px-2 text-[11px] text-rock/70 transition-colors hover:bg-rock/10 hover:text-rock focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-amber-200 disabled:pointer-events-none disabled:opacity-30';
 
 function LevelValue({
   index,
@@ -36,32 +37,16 @@ function LevelValue({
   value: number;
   onCommit: (value: number) => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft === null) return;
-    const next = Number(draft);
-    setDraft(null);
-    if (draft.trim() === '' || !Number.isFinite(next)) return;
-    const clamped = Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, next));
-    if (clamped !== value) onCommit(clamped);
-  };
   return (
-    <input
-      type="number"
-      inputMode="decimal"
-      aria-label={`Level ${index + 1} value`}
-      data-level-value={index}
+    <SettingNumberInput
+      label={`Level ${index + 1} value`}
+      value={value}
       min={LEVEL_MIN}
       max={LEVEL_MAX}
-      step="any"
-      value={draft ?? String(value)}
-      onChange={e => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={e => {
-        if (e.key === 'Enter') commit();
-        if (e.key === 'Escape') setDraft(null);
-      }}
-      className="h-7 w-0 min-w-0 flex-1 [appearance:textfield] border border-outline bg-background px-1.5 text-right font-mono text-xs text-rock outline-none focus:border-rock/40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      step={0.000001}
+      className="w-0 min-w-0 flex-1 px-1.5"
+      inputProps={{ 'data-level-value': index }}
+      onCommit={onCommit}
     />
   );
 }
@@ -111,17 +96,15 @@ function DrawingLevelsEditorComponent({ drawing, tool, update }: DrawingEditorPr
             const shown = look.visible !== false;
             return (
               <div key={i} className="flex min-w-0 items-center gap-1">
-                <input
-                  type="checkbox"
+                <Checkbox
                   aria-label={`Show level ${i + 1}`}
                   checked={shown}
-                  onChange={e => {
+                  onCheckedChange={checked => {
                     const next = { ...look };
-                    if (e.target.checked) delete next.visible;
+                    if (checked) delete next.visible;
                     else next.visible = false;
                     edit(levels, replaced(looks, i, next));
                   }}
-                  className="size-3.5 shrink-0 accent-[var(--color-primary)]"
                 />
                 <LevelValue
                   index={i}
@@ -143,7 +126,7 @@ function DrawingLevelsEditorComponent({ drawing, tool, update }: DrawingEditorPr
                   title="Remove"
                   disabled={levels.length <= 1}
                   onClick={() => edit(without(levels, i), without(looks, i))}
-                  className="inline-flex size-5 shrink-0 items-center justify-center text-rock/40 outline-none transition-colors hover:text-danger focus-visible:text-danger disabled:pointer-events-none disabled:opacity-30"
+                  className="inline-flex size-5 shrink-0 items-center justify-center text-rock/40 transition-colors hover:text-danger focus-visible:text-danger focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-amber-200 disabled:pointer-events-none disabled:opacity-30"
                 >
                   <X className="size-3" strokeWidth={1.75} />
                 </button>

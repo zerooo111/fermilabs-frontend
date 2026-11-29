@@ -7,14 +7,8 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { SECTION_HEADING } from '@/features/chart/lib/drawing-settings';
-import {
-  FONT_MAX,
-  FONT_MIN,
-  TEXT_LIMIT,
-  fontSizeFromDraft,
-  textSettings,
-} from '@/features/chart/lib/drawing-text';
-import { DrawingSettingFields } from './DrawingSettingFields';
+import { FONT_MAX, FONT_MIN, TEXT_LIMIT, textSettings } from '@/features/chart/lib/drawing-text';
+import { DrawingSettingFields, SettingNumberInput } from './DrawingSettingFields';
 import type { DrawingEditorProps } from './types';
 
 /** Keeps a draft until commit; a pending draft is committed when the panel closes. */
@@ -90,31 +84,18 @@ function TextField({ drawing, tool, chart, update }: DrawingEditorProps) {
 }
 
 function FontSizeField({ drawing, update }: Pick<DrawingEditorProps, 'drawing' | 'update'>) {
-  const value = drawing.style.fontSize;
-  const size = useDraft(String(value), draft => {
-    const next = fontSizeFromDraft(draft);
-    if (next !== null && next !== value) update({ style: { fontSize: next } });
-  });
-
   return (
     <div className="flex min-h-7 items-center justify-between gap-3 text-xs text-rock/70">
       <span>Font size</span>
       <span className="flex items-center gap-1.5">
-        <input
-          type="number"
-          inputMode="numeric"
-          aria-label="Font size"
+        <SettingNumberInput
+          label="Font size"
+          value={drawing.style.fontSize}
           min={FONT_MIN}
           max={FONT_MAX}
           step={1}
-          value={size.shown}
-          onChange={e => size.setDraft(e.target.value)}
-          onBlur={size.flush}
-          onKeyDown={e => {
-            if (e.key === 'Enter') size.flush();
-            if (e.key === 'Escape') size.cancel();
-          }}
-          className="h-7 w-16 border border-outline bg-background px-2 text-right font-mono text-xs text-rock outline-none focus:border-rock/40"
+          className="w-16"
+          onCommit={next => update({ style: { fontSize: next } })}
         />
         <span className="text-rock/40">px</span>
       </span>

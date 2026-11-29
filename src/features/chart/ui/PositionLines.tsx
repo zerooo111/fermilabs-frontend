@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IChartApi, IPriceLine, ISeriesApi } from 'lightweight-charts';
 import { LineStyle } from 'lightweight-charts';
+import { useShortcut } from '@ui-sdk/react/shortcuts';
 import { toast } from '@/shared/ui/toast';
 import { Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -277,12 +278,10 @@ export function PositionLines({
   };
 
   // Escape abandons a drag.
-  useEffect(() => {
-    if (!drag) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDrag(null);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [drag]);
+  useShortcut(drag ? 'escape' : null, () => setDrag(null), {
+    allowInInput: true,
+    description: 'Cancel dragging the stop or target',
+  });
 
   // ── Tags ─────────────────────────────────────────────────────────────────
   const visible = (y: number | null): y is number => y !== null && y >= 0 && y <= layout.height;

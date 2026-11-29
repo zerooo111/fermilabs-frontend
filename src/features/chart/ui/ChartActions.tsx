@@ -31,6 +31,7 @@ import {
 } from '@/shared/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { ToolbarButton } from '@/shared/ui/toolbar';
 import { GRID_PRESETS, type GridPreset } from '@/features/chart/lib/chart-grid';
 
 const GRID_ICONS: Record<GridPreset, LucideIcon> = {
@@ -59,7 +60,7 @@ const INDICATORS: { kind: string; label: string; pane: 'overlay' | 'pane' }[] = 
 ];
 
 const TRIGGER =
-  'inline-flex h-6 items-center gap-1 px-1.5 text-[11px] text-rock/60 transition-colors hover:text-rock outline-none data-open:text-rock [&_svg]:shrink-0';
+  'inline-flex h-6 items-center gap-1 px-1.5 text-[11px] text-rock/60 transition-colors hover:text-rock data-open:text-rock [&_svg]:shrink-0';
 
 interface ChartActionsProps {
   onAddIndicator: (kind: string) => void;
@@ -86,20 +87,21 @@ function IconToggle({
   children: React.ReactNode;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          aria-pressed={pressed}
-          onClick={onClick}
-          className={cn(
-            'inline-flex h-6 min-w-6 items-center justify-center px-1 text-[11px] text-rock/50 transition-colors hover:text-rock',
-            pressed && 'text-rock'
-          )}
-        >
-          {children}
-        </button>
+    <Tooltip type="label">
+      <TooltipTrigger
+        render={
+          <ToolbarButton
+            aria-label={label}
+            aria-pressed={pressed}
+            onClick={onClick}
+            className={cn(
+              'inline-flex h-6 min-w-6 items-center justify-center px-1 text-[11px] text-rock/50 transition-colors hover:text-rock',
+              pressed && 'text-rock'
+            )}
+          />
+        }
+      >
+        {children}
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
@@ -122,7 +124,11 @@ function ChartActionsComponent({
   return (
     <div className="flex min-w-0 flex-1 items-center">
       <DropdownMenu>
-        <DropdownMenuTrigger className={TRIGGER} aria-label="Add indicator">
+        <DropdownMenuTrigger
+          render={<ToolbarButton />}
+          className={TRIGGER}
+          aria-label="Add indicator"
+        >
           <Activity className="size-3.5" />
           Indicators
           <ChevronDown className="size-3 opacity-60" />
@@ -149,7 +155,12 @@ function ChartActionsComponent({
       </DropdownMenu>
 
       <DropdownMenu>
-        <DropdownMenuTrigger className={TRIGGER} aria-label="Chart layout" title="Chart layout">
+        <DropdownMenuTrigger
+          render={<ToolbarButton />}
+          className={TRIGGER}
+          aria-label="Chart layout"
+          title="Chart layout"
+        >
           <GridIcon className="size-3.5" />
           <ChevronDown className="size-3 opacity-60" />
         </DropdownMenuTrigger>

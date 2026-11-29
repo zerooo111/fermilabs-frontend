@@ -7,6 +7,8 @@ import { memo, useState, type ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
+import { Checkbox } from '@/shared/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { SECTION_HEADING } from '@/features/chart/lib/drawing-settings';
 import {
@@ -65,12 +67,7 @@ function Check({
 }) {
   return (
     <label className={cn(SETTING_ROW, 'cursor-pointer justify-start hover:text-rock')}>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={e => onChange(e.target.checked)}
-        className="size-3.5 accent-[var(--color-primary)]"
-      />
+      <Checkbox checked={checked} onCheckedChange={onChange} />
       {label}
     </label>
   );
@@ -351,35 +348,36 @@ function ChartSettingsDialogComponent({
             Colors, legend, scales and canvas for every chart.
           </DialogDescription>
         </div>
-        <div className="flex min-h-0 flex-1">
-          <div
-            role="tablist"
-            aria-orientation="vertical"
+        <Tabs
+          value={tab}
+          onValueChange={v => v != null && setTab(v as Tab)}
+          orientation="vertical"
+          className="flex min-h-0 flex-1"
+        >
+          <TabsList
+            aria-label="Settings sections"
             className="flex w-32 shrink-0 flex-col border-r border-outline py-2"
           >
             {TABS.map(({ id, label }) => (
-              <button
+              <TabsTab
                 key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className={cn(
-                  'px-4 py-1.5 text-left text-xs text-rock/55 transition-colors hover:text-rock',
-                  tab === id && 'bg-rock/10 text-rock'
-                )}
+                value={id}
+                className="cursor-pointer px-4 py-1.5 text-left text-xs text-rock/55 transition-colors hover:text-rock focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-amber-200 data-selected:bg-rock/10 data-selected:text-rock"
               >
                 {label}
-              </button>
+              </TabsTab>
             ))}
-          </div>
-          <div role="tabpanel" className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+          </TabsList>
+          <TabsPanel
+            value={tab}
+            className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 outline-none"
+          >
             {tab === 'symbol' && <SymbolTab settings={settings} patch={patch} />}
             {tab === 'legend' && <LegendTab settings={settings} patch={patch} />}
             {tab === 'scales' && <ScalesTab settings={settings} patch={patch} />}
             {tab === 'canvas' && <CanvasTab settings={settings} patch={patch} />}
-          </div>
-        </div>
+          </TabsPanel>
+        </Tabs>
         <div className="flex items-center justify-between border-t border-outline px-4 py-2.5">
           <button
             type="button"

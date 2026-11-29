@@ -11,7 +11,9 @@ import { XLogo } from '@phosphor-icons/react';
 import posthog from 'posthog-js';
 import { toast } from '@/shared/ui/toast';
 import { cn } from '@/shared/lib/utils';
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
 import { Badge } from '@/shared/ui/badge';
+import { Checkbox } from '@/shared/ui/checkbox';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -75,12 +77,7 @@ function Toggle({
 }) {
   return (
     <label className="flex cursor-pointer items-center gap-2 text-xs text-rock/80 select-none">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={e => onChange(e.target.checked)}
-        className="size-3.5 accent-amber-200"
-      />
+      <Checkbox checked={checked} onCheckedChange={onChange} />
       {children}
     </label>
   );
@@ -194,19 +191,23 @@ function PnlShare({ wallet, position }: { wallet: string; position: ShareablePos
         )}
       </div>
 
-      <div role="radiogroup" aria-label="Card style" className="grid grid-cols-4 gap-2">
+      <SegmentedControl
+        aria-label="Card style"
+        value={style}
+        onValueChange={next => {
+          if (next != null) setStyle(next as ShareCardStyle);
+        }}
+        className="grid grid-cols-4 gap-2"
+      >
         {CARDS.map(c => {
           const selected = c.id === style;
           const thumb = cards?.[c.id];
           return (
-            <button
+            <SegmentedControlItem
               key={c.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => setStyle(c.id)}
+              value={c.id}
               className={cn(
-                'flex min-w-0 flex-col gap-1 border p-1 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200',
+                'flex min-w-0 cursor-pointer flex-col gap-1 border p-1 text-left transition-colors duration-150 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200',
                 selected ? 'border-amber-200' : 'border-outline hover:border-rock/40'
               )}
             >
@@ -225,10 +226,10 @@ function PnlShare({ wallet, position }: { wallet: string; position: ShareablePos
               >
                 {c.name}
               </span>
-            </button>
+            </SegmentedControlItem>
           );
         })}
-      </div>
+      </SegmentedControl>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <Toggle checked={showPnl} onChange={setShowPnl}>

@@ -29,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
+import { Toolbar, ToolbarButton, ToolbarSeparator } from '@/shared/ui/toolbar';
 import { cn } from '@/lib/utils';
 import { DRAWING_TOOL_ICONS } from '@/features/chart/lib/drawing-tool-icons';
 import { CandleFrameIcon } from './CandleFrameIcon';
@@ -99,7 +100,7 @@ function ToolIcon({ tool, className }: { tool: string; className?: string }) {
 }
 
 const RAIL_BUTTON =
-  'flex size-7 items-center justify-center text-rock/55 transition-colors hover:bg-rock/10 hover:text-rock disabled:pointer-events-none disabled:opacity-30';
+  'flex size-7 items-center justify-center text-rock/55 transition-colors hover:bg-rock/10 hover:text-rock';
 
 interface ChartDrawingRailProps {
   tool: string;
@@ -134,18 +135,19 @@ function RailButton({
   children?: React.ReactNode;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          aria-pressed={active}
-          disabled={disabled}
-          onClick={onClick}
-          className={cn(RAIL_BUTTON, active && 'bg-rock/10 text-primary')}
-        >
-          {Icon ? <Icon className="size-3.5" strokeWidth={1.75} /> : children}
-        </button>
+    <Tooltip type="label">
+      <TooltipTrigger
+        render={
+          <ToolbarButton
+            aria-label={label}
+            aria-pressed={active}
+            disabled={disabled}
+            onClick={onClick}
+            className={cn(RAIL_BUTTON, active && 'bg-rock/10 text-primary')}
+          />
+        }
+      >
+        {Icon ? <Icon className="size-3.5" strokeWidth={1.75} /> : children}
       </TooltipTrigger>
       <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
@@ -172,9 +174,10 @@ function FamilyButton({
       </RailButton>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
+          render={<ToolbarButton />}
           aria-label={`${family.name} tools`}
           title={`${family.name} tools`}
-          className="absolute -right-1 top-0 flex h-7 w-2 items-center justify-center text-rock/25 opacity-0 outline-none transition-opacity hover:text-rock group-hover/family:opacity-100 focus-visible:opacity-100 data-open:text-rock data-open:opacity-100"
+          className="absolute -right-1 top-0 flex h-7 w-2 items-center justify-center text-rock/25 opacity-0 transition-opacity hover:text-rock group-hover/family:opacity-100 focus-visible:opacity-100 data-open:text-rock data-open:opacity-100"
         >
           <ChevronRight className="size-2.5" strokeWidth={2.5} />
         </DropdownMenuTrigger>
@@ -236,10 +239,9 @@ function ChartDrawingRailComponent({
   }, [tool, lastTools]);
 
   return (
-    <div
-      role="toolbar"
+    <Toolbar
       aria-label="Drawing tools"
-      aria-orientation="vertical"
+      orientation="vertical"
       className="flex w-9 shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-outline py-1 [scrollbar-width:none]"
     >
       <RailButton label="Cursor" active={tool === 'cursor'} onClick={() => onToolChange('cursor')}>
@@ -254,7 +256,7 @@ function ChartDrawingRailComponent({
           onToolChange={onToolChange}
         />
       ))}
-      <span className="my-1 h-px w-4 shrink-0 bg-outline" aria-hidden />
+      <ToolbarSeparator className="my-1" />
       <RailButton
         label={MAGNET_LABEL[magnet]}
         icon={Magnet}
@@ -273,11 +275,11 @@ function ChartDrawingRailComponent({
         active={drawingsHidden}
         onClick={() => onDrawingsHiddenChange(!drawingsHidden)}
       />
-      <span className="my-1 h-px w-4 shrink-0 bg-outline" aria-hidden />
+      <ToolbarSeparator className="my-1" />
       <RailButton label="Undo" icon={Undo2} disabled={!canUndo} onClick={onUndo} />
       <RailButton label="Redo" icon={Redo2} disabled={!canRedo} onClick={onRedo} />
       <RailButton label="Clear drawings" icon={Trash2} disabled={!hasDrawings} onClick={onClear} />
-    </div>
+    </Toolbar>
   );
 }
 
