@@ -1,11 +1,27 @@
 /**
  * Market selector
  * Trigger in the chart header that opens a searchable market table with
- * live stats, favourites and keyboard control (⌘/ open, ↑↓ move, Enter pick,
- * ⌘S favourite, Esc close).
+ * live stats, favourites and keyboard control (⌘/ open, ↑↓ Home End move,
+ * Enter pick, ⌘S favourite, Esc close). On small touch screens it opens as a
+ * bottom sheet.
+ *
+ * The list is a UI SDK Command rendered as table rows: focus stays in the
+ * search field, which points at the highlighted row (aria-activedescendant),
+ * and the pointer and the keys share that one highlight. We keep our own
+ * filter and sort (`filter={false}`).
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as DialogPrimitive from '@radix-ui/react-dialog';
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from '@ui-sdk/react/dialog';
+import { createCommandController } from '@ui-sdk/react/command';
+import { useShortcut, useShortcutHint } from '@ui-sdk/react/shortcuts';
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useAtom, useAtomValue } from 'jotai';
 import { CaretDown, CaretUp, MagnifyingGlass, Star } from '@phosphor-icons/react';
 import { Loader2 } from 'lucide-react';
@@ -14,6 +30,15 @@ import { marketNameToSlug, marketsAtom, MarketKind } from '@/entities/market';
 import { useMarketSummaries, type MarketSummary } from '../model/useMarketSummaries';
 import { favoriteMarketIdsAtom } from '../model/favorites';
 import { TokenLogo } from '@/shared/ui/token-logo';
+import {
+  dialogCentre,
+  dialogMotion,
+  dialogSurface,
+  popupBackdrop,
+  popupReset,
+  sheetLayout,
+} from '@/shared/ui/popup';
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/shared/ui/command';
 import { Sparkline } from './Sparkline';
 
 interface MarketSelectorProps {
@@ -68,6 +93,25 @@ function Kbd({ children }: { children: React.ReactNode }) {
   );
 }
 
+const FAVORITE_STAR = 'data-favorite-star';
+
+/** A press on a row's star toggles the favourite; it must not also pick the market. */
+function onRowSelect(event: Event) {
+  if (event.target instanceof Element && event.target.closest(`[${FAVORITE_STAR}]`)) {
+    event.preventDefault();
+  }
+}
+
+/** Centred dialog on desktop, bottom sheet on small touch screens. */
+const CONTENT_CLASS = cn(
+  popupReset,
+  dialogSurface,
+  dialogCentre,
+  dialogMotion,
+  sheetLayout,
+  'flex flex-col outline-none data-[presentation=dialog]:w-[min(56rem,calc(100vw-2rem))]'
+);
+
 function MarketSelectorBase({
   selectedMarketId,
   onMarketSelect,
@@ -87,12 +131,15 @@ function MarketSelectorBase({
     key: 'volume24hUsd',
     desc: true,
   });
-  const [activeIndex, setActiveIndex] = useState(0);
   const [favorites, setFavorites] = useAtom(favoriteMarketIdsAtom);
-  const listRef = useRef<HTMLTableSectionElement>(null);
+  // Reads and moves the list's highlight without re-rendering on every hover.
+  const [list] = useState(() => createCommandController());
+  const contentRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const { summaries } = useMarketSummaries(markets, open);
   const selected = summaries.find(s => s.id === selectedMarketId);
+  const disabled = isLoading || markets.length === 0;
 
   const rows = useMemo(() => {
     const q = query.trim().toUpperCase();
@@ -113,27 +160,14 @@ function MarketSelectorBase({
     });
   }, [summaries, query, tab, favorites, sort]);
 
-  // Reset the cursor whenever the visible list changes shape
-  useEffect(() => setActiveIndex(0), [query, tab, sort]);
-
-  // ⌘/ toggles the selector from anywhere on the page. ⌘K belongs to the
-  // quick-order palette (features/quick-order), which opens over the terminal.
+  // Put the highlight back on the first row whenever the list changes shape.
+  // Typing does this inside the Command; tab and sort changes happen outside it.
+  const firstRowId = rows[0]?.id ?? null;
+  const firstRowRef = useRef(firstRowId);
+  firstRowRef.current = firstRowId;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === '/') {
-        e.preventDefault();
-        setOpen(o => !o);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  useEffect(() => {
-    listRef.current
-      ?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`)
-      ?.scrollIntoView({ block: 'nearest' });
-  }, [activeIndex]);
+    list.setValue(firstRowRef.current);
+  }, [list, tab, sort]);
 
   const toggleFavorite = useCallback(
     (id: string) =>
@@ -141,33 +175,54 @@ function MarketSelectorBase({
     [setFavorites]
   );
 
-  const pick = useCallback(
-    (id: string) => {
-      onMarketSelect(id);
-      setOpen(false);
-    },
-    [onMarketSelect]
-  );
-
   const handleOpenChange = useCallback((next: boolean) => {
     setOpen(next);
     if (!next) setQuery('');
   }, []);
 
+  const pick = useCallback(
+    (id: string) => {
+      onMarketSelect(id);
+      handleOpenChange(false);
+    },
+    [onMarketSelect, handleOpenChange]
+  );
+
+  // ⌘/ opens the selector from anywhere on the page, and closes it again from
+  // inside. ⌘K belongs to the quick-order palette (features/quick-order). Page
+  // shortcuts pause under modals, so the closing one belongs to this dialog.
+  useShortcut(open ? null : 'mod+/', () => setOpen(true), {
+    when: () => !disabled,
+    description: 'Select market',
+  });
+  useShortcut(open ? 'mod+/' : null, () => handleOpenChange(false), {
+    layer: contentRef,
+    description: 'Close market selector',
+  });
+  // ⌘S stars the highlighted market while the selector is open.
+  useShortcut(
+    open ? 'mod+s' : null,
+    () => {
+      const id = list.getValue();
+      if (id) toggleFavorite(id);
+    },
+    { layer: contentRef, when: () => list.getValue() != null, description: 'Favourite market' }
+  );
+  const openHint = useShortcutHint('mod+/');
+  const favoriteHint = useShortcutHint('mod+s');
+
   const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    const row = rows[activeIndex];
-    if (e.key === 'ArrowDown') {
+    // The Command clears the query on Escape first; one press should close.
+    if (e.key === 'Escape') {
       e.preventDefault();
-      setActiveIndex(i => Math.min(i + 1, rows.length - 1));
-    } else if (e.key === 'ArrowUp') {
+      handleOpenChange(false);
+      return;
+    }
+    // The Command leaves Home and End to the caret. With nothing typed there is
+    // no caret to move, so they jump to the first and last market instead.
+    if ((e.key === 'Home' || e.key === 'End') && !query && rows.length > 0) {
       e.preventDefault();
-      setActiveIndex(i => Math.max(i - 1, 0));
-    } else if (e.key === 'Enter' && row) {
-      e.preventDefault();
-      pick(row.id);
-    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && row) {
-      e.preventDefault();
-      toggleFavorite(row.id);
+      list.setValue(e.key === 'Home' ? rows[0].id : rows[rows.length - 1].id);
     }
   };
 
@@ -180,11 +235,12 @@ function MarketSelectorBase({
     selected?.base ?? (selectedName && marketNameToSlug(selectedName).split(/[-/]/)[0]);
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={handleOpenChange}>
-      <DialogPrimitive.Trigger
-        disabled={isLoading || markets.length === 0}
+    <Dialog open={open} onOpenChange={handleOpenChange} presentation="auto">
+      <DialogTrigger
+        disabled={disabled}
         aria-label="Select market"
-        className="flex h-10 items-center gap-2 px-3 text-rock transition-colors hover:bg-rock/5 disabled:opacity-50 data-[state=open]:bg-rock/5"
+        aria-keyshortcuts={openHint.ariaKeyshortcuts}
+        className="flex h-10 items-center gap-2 px-3 text-rock transition-colors hover:bg-rock/5 disabled:opacity-50 data-open:bg-rock/5 focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-amber-200"
       >
         {isLoading ? (
           <span className="flex items-center gap-2 text-sm text-rock/60">
@@ -209,167 +265,170 @@ function MarketSelectorBase({
             )}
           </>
         )}
-      </DialogPrimitive.Trigger>
+      </DialogTrigger>
 
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
-        <DialogPrimitive.Content
-          onOpenAutoFocus={e => e.preventDefault()}
-          aria-describedby={undefined}
-          className="fixed top-1/2 left-1/2 z-50 -translate-y-1/2 flex w-[min(56rem,calc(100vw-2rem))] -translate-x-1/2 flex-col border border-rock/25 bg-background text-rock shadow-2xl shadow-black/60 duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
+      <DialogBackdrop className={popupBackdrop} />
+      <DialogContent
+        ref={contentRef}
+        initialFocus={() => inputRef.current}
+        className={CONTENT_CLASS}
+      >
+        <DialogTitle className="sr-only">Select market</DialogTitle>
+
+        <Command
+          controller={list}
+          filter={false}
+          query={query}
+          onQueryChange={setQuery}
+          onAction={pick}
+          className="min-h-0 flex-1"
         >
-          <DialogPrimitive.Title className="sr-only">Select market</DialogPrimitive.Title>
-
           {/* Search */}
           <div className="flex items-center gap-3 border-b border-outline px-4">
             <MagnifyingGlass size={16} className="shrink-0 text-rock/50" />
-            <input
-              autoFocus
-              value={query}
-              onChange={e => setQuery(e.target.value)}
+            <CommandInput
+              ref={inputRef}
               onKeyDown={onSearchKeyDown}
               placeholder="Search markets"
               aria-label="Search markets"
-              className="h-12 w-full bg-transparent text-base text-rock outline-none placeholder:text-rock/40"
+              className="h-12 text-base"
             />
-            <DialogPrimitive.Close
+            <DialogClose
               aria-label="Close"
-              className="border border-outline px-1.5 font-mono text-[10px] leading-4 text-rock/60 transition-colors hover:border-rock/40 hover:text-rock"
+              className="border border-outline px-1.5 font-mono text-[10px] leading-4 text-rock/60 transition-colors hover:border-rock/40 hover:text-rock focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
             >
               Esc
-            </DialogPrimitive.Close>
+            </DialogClose>
           </div>
 
-          {/* Tabs */}
-          <div role="tablist" className="flex items-end gap-1 border-b border-outline px-3 pt-2">
-            {(['all', 'favorites'] as const).map(t => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={tab === t}
-                onClick={() => setTab(t)}
-                className={cn(
-                  '-mb-px flex items-center gap-1.5 border-b-2 px-3 pb-2 text-sm leading-5 capitalize transition-colors first:pl-0',
-                  tab === t
-                    ? 'border-rock text-rock'
-                    : 'border-transparent text-rock/50 hover:text-rock'
-                )}
-              >
-                {t}
-                {t === 'favorites' && favorites.length > 0 && (
-                  <span className="font-mono text-[11px] text-rock/50">{favorites.length}</span>
-                )}
-              </button>
-            ))}
-          </div>
+          <Tabs<Tab>
+            value={tab}
+            onValueChange={next => next && setTab(next)}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <TabsList
+              aria-label="Market lists"
+              className="flex items-end gap-1 border-b border-outline px-3 pt-2"
+            >
+              {(['all', 'favorites'] as const).map(t => (
+                <TabsTab
+                  key={t}
+                  value={t}
+                  className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2 text-sm leading-5 text-rock/50 capitalize transition-colors first:pl-0 hover:text-rock data-selected:border-rock data-selected:text-rock focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+                >
+                  {t}
+                  {t === 'favorites' && favorites.length > 0 && (
+                    <span className="font-mono text-[11px] text-rock/50">{favorites.length}</span>
+                  )}
+                </TabsTab>
+              ))}
+            </TabsList>
 
-          {/* Table */}
-          <div className="max-h-[min(30rem,60vh)] overflow-y-auto">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-background">
-                <tr className="text-xs text-rock/50">
-                  {COLUMNS.map((col, i) => (
-                    <th
-                      key={col.key}
-                      scope="col"
-                      aria-sort={
-                        sort.key === col.key ? (sort.desc ? 'descending' : 'ascending') : undefined
-                      }
-                      className={cn(
-                        'h-8 px-2 font-normal whitespace-nowrap sm:px-3',
-                        col.className
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onSort(col.key)}
+            {/* One panel, for whichever tab is selected: both tabs filter the same list. */}
+            <TabsPanel
+              value={tab}
+              className="max-h-[min(30rem,60vh)] min-h-0 overflow-y-auto outline-none"
+            >
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 z-10 bg-background">
+                  <tr className="text-xs text-rock/50">
+                    {COLUMNS.map((col, i) => (
+                      <th
+                        key={col.key}
+                        scope="col"
+                        aria-sort={
+                          sort.key === col.key
+                            ? sort.desc
+                              ? 'descending'
+                              : 'ascending'
+                            : undefined
+                        }
                         className={cn(
-                          'inline-flex items-center gap-1 transition-colors hover:text-rock',
-                          i === 0 && 'pl-6',
-                          sort.key === col.key && 'text-rock'
+                          'h-8 px-2 font-normal whitespace-nowrap sm:px-3',
+                          col.className
                         )}
                       >
-                        {col.label}
-                        {sort.key === col.key &&
-                          (sort.desc ? <CaretDown size={10} /> : <CaretUp size={10} />)}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => onSort(col.key)}
+                          className={cn(
+                            'inline-flex items-center gap-1 transition-colors hover:text-rock focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-amber-200',
+                            i === 0 && 'pl-6',
+                            sort.key === col.key && 'text-rock'
+                          )}
+                        >
+                          {col.label}
+                          {sort.key === col.key &&
+                            (sort.desc ? <CaretDown size={10} /> : <CaretUp size={10} />)}
+                        </button>
+                      </th>
+                    ))}
+                    <th
+                      scope="col"
+                      className="hidden h-8 px-3 text-right font-normal lg:table-cell"
+                    >
+                      24h trend
                     </th>
+                  </tr>
+                </thead>
+                <CommandList aria-label="Markets" render={<tbody />}>
+                  {rows.map(row => (
+                    <MarketRow
+                      key={row.id}
+                      row={row}
+                      current={row.id === selectedMarketId}
+                      favorite={favorites.includes(row.id)}
+                      onToggleFavorite={toggleFavorite}
+                    />
                   ))}
-                  <th scope="col" className="hidden h-8 px-3 text-right font-normal lg:table-cell">
-                    24h trend
-                  </th>
-                </tr>
-              </thead>
-              <tbody ref={listRef}>
-                {rows.map((row, index) => (
-                  <MarketRow
-                    key={row.id}
-                    row={row}
-                    index={index}
-                    active={index === activeIndex}
-                    current={row.id === selectedMarketId}
-                    favorite={favorites.includes(row.id)}
-                    onHover={setActiveIndex}
-                    onPick={pick}
-                    onToggleFavorite={toggleFavorite}
-                  />
-                ))}
-              </tbody>
-            </table>
+                </CommandList>
+              </table>
 
-            {rows.length === 0 && (
-              <p className="px-3 py-10 text-center text-sm text-rock/50">
+              {/* Always in the page as a live region; it holds text only while nothing matches. */}
+              <CommandEmpty className="py-10 text-sm text-rock/50">
                 {tab === 'favorites' && !query
                   ? 'No favourites yet. Star a market to pin it here.'
                   : `No markets match “${query}”.`}
-              </p>
-            )}
-          </div>
+              </CommandEmpty>
+            </TabsPanel>
+          </Tabs>
+        </Command>
 
-          {/* Shortcuts */}
-          <div className="hidden items-center gap-4 border-t border-outline px-3 py-2 text-[11px] text-rock/50 md:flex">
-            <span className="flex items-center gap-1.5">
-              <Kbd>⌘/</Kbd> Open
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Kbd>↑↓</Kbd> Navigate
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Kbd>Enter</Kbd> Select
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Kbd>⌘S</Kbd> Favourite
-            </span>
-            <span className="ml-auto font-mono">
-              {rows.length} of {summaries.length} markets
-            </span>
-          </div>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+        {/* Shortcuts */}
+        <div className="hidden items-center gap-4 border-t border-outline px-3 py-2 text-[11px] text-rock/50 md:flex">
+          <span className="flex items-center gap-1.5">
+            <Kbd>{openHint.text}</Kbd> Open
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Kbd>↑↓</Kbd> Navigate
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Kbd>Enter</Kbd> Select
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Kbd>{favoriteHint.text}</Kbd> Favourite
+          </span>
+          <span className="ml-auto font-mono">
+            {rows.length} of {summaries.length} markets
+          </span>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 interface MarketRowProps {
   row: MarketSummary;
-  index: number;
-  active: boolean;
   current: boolean;
   favorite: boolean;
-  onHover: (index: number) => void;
-  onPick: (id: string) => void;
   onToggleFavorite: (id: string) => void;
 }
 
+/** One market. The Command draws the highlight (`data-highlighted`), so hover re-renders nothing. */
 const MarketRow = memo(function MarketRow({
   row,
-  index,
-  active,
   current,
   favorite,
-  onHover,
-  onPick,
   onToggleFavorite,
 }: MarketRowProps) {
   const change = row.change24h;
@@ -377,27 +436,25 @@ const MarketRow = memo(function MarketRow({
     change === null || change === 0 ? 'text-rock/70' : change > 0 ? 'text-success' : 'text-danger';
 
   return (
-    <tr
-      data-index={index}
-      aria-selected={active}
-      onMouseMove={() => onHover(index)}
-      onClick={() => onPick(row.id)}
-      className={cn('h-10 cursor-pointer transition-colors', active && 'bg-rock/5')}
+    <CommandItem
+      value={row.id}
+      label={row.base}
+      onSelect={onRowSelect}
+      render={<tr />}
+      className="h-10 transition-colors data-highlighted:bg-rock/5"
     >
       <td className="px-2 sm:px-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
+            {...{ [FAVORITE_STAR]: '' }}
             aria-label={
               favorite ? `Remove ${row.symbol} from favourites` : `Add ${row.symbol} to favourites`
             }
             aria-pressed={favorite}
-            onClick={e => {
-              e.stopPropagation();
-              onToggleFavorite(row.id);
-            }}
+            onClick={() => onToggleFavorite(row.id)}
             className={cn(
-              'transition-colors',
+              'transition-colors focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-amber-200',
               favorite ? 'text-amber-200' : 'text-rock/30 hover:text-rock/70'
             )}
           >
@@ -446,7 +503,7 @@ const MarketRow = memo(function MarketRow({
           <Sparkline values={row.sparkline} positive={(change ?? 0) >= 0} />
         </div>
       </td>
-    </tr>
+    </CommandItem>
   );
 });
 
