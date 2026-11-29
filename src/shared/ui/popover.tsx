@@ -1,40 +1,53 @@
 import * as React from 'react';
-import * as PopoverPrimitive from '@radix-ui/react-popover';
+import {
+  Popover as PopoverRoot,
+  PopoverContent as PopoverContentPart,
+  PopoverTrigger as PopoverTriggerPart,
+  type PopoverProps,
+} from '@ui-sdk/react/popover';
 
 import { cn } from '@/lib/utils';
+import { popupMotion, popupReset, popupSurface } from './popup';
 
-function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
+function Popover(props: PopoverProps) {
+  return <PopoverRoot {...props} />;
 }
 
-function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
+type PopoverTriggerProps = React.ComponentProps<typeof PopoverTriggerPart> & {
+  /** Use the single child element as the trigger instead of rendering a button. */
+  asChild?: boolean;
+};
+
+function PopoverTrigger({ asChild, children, render, ...props }: PopoverTriggerProps) {
+  if (asChild && React.isValidElement(children)) {
+    return <PopoverTriggerPart render={children} {...props} />;
+  }
+  return (
+    <PopoverTriggerPart render={render} {...props}>
+      {children}
+    </PopoverTriggerPart>
+  );
 }
 
+/**
+ * The floating panel. It renders in place, next to its trigger, and shows in
+ * the top layer. To position it against something other than the trigger,
+ * pass `anchor` (an element, a selector or a point); there is no anchor part.
+ */
 function PopoverContent({
   className,
   align = 'center',
   sideOffset = 4,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: Omit<React.ComponentProps<typeof PopoverContentPart>, 'className'> & { className?: string }) {
   return (
-    <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          'glass text-rock data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 w-72 origin-(--radix-popover-content-transform-origin) p-4 outline-hidden',
-          className
-        )}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
+    <PopoverContentPart
+      align={align}
+      sideOffset={sideOffset}
+      className={cn(popupReset, popupSurface, popupMotion, 'w-72 p-4 outline-hidden', className)}
+      {...props}
+    />
   );
 }
 
-function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Anchor>) {
-  return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />;
-}
-
-export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor };
+export { Popover, PopoverTrigger, PopoverContent };

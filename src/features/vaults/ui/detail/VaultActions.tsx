@@ -76,16 +76,14 @@ function FlpActions({
       />
       <Dialog
         open={side !== null}
+        // No Escape or outside press while the transaction is in flight.
+        dismissible={!tx.isPending}
         onOpenChange={open => {
           if (!open && !tx.isPending) close();
         }}
       >
         {side && (
-          <DialogContent
-            className="max-w-md gap-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:translate-y-0 max-sm:overflow-y-auto"
-            onInteractOutside={e => tx.isPending && e.preventDefault()}
-            onEscapeKeyDown={e => tx.isPending && e.preventDefault()}
-          >
+          <DialogContent className="max-w-md gap-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:translate-y-0 max-sm:overflow-y-auto">
             <DialogHeader className="flex-row items-center gap-3 border-b border-outline px-4 py-3 text-left">
               <VaultMark vault={vault} size="sm" />
               <div className="flex min-w-0 flex-col gap-1">

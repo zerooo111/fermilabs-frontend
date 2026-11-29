@@ -315,7 +315,7 @@ export function PnlShareDialog({
       <DialogContent
         className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto outline-none"
         // Focus the dialog itself, not the first card style.
-        onOpenAutoFocus={e => e.preventDefault()}
+        initialFocus="content"
       >
         <DialogHeader className="gap-2 pr-6">
           <DialogTitle>Share position</DialogTitle>

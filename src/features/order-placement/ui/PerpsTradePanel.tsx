@@ -28,6 +28,11 @@ import { useMarketStats } from '@/shared/hooks/useMarketStats';
 import { accountMetricsAtom } from '@/shared/api/sse-atoms';
 import { gateOpenAtom, useAccessOwner } from '@/features/access-gate';
 
+const MARGIN_MODE_ITEMS = [
+  { value: 'isolated', label: 'Isolated', disabled: true },
+  { value: 'cross', label: 'Cross' },
+];
+
 type FeeBannerTone = 'ok' | 'warn' | 'danger';
 
 const FEE_BANNER_STYLES: Record<FeeBannerTone, string> = {
@@ -538,6 +543,7 @@ export function PerpsTradePanel() {
         <div>
           <label className="text-sm font-medium">Margin Mode</label>
           <Select
+            items={MARGIN_MODE_ITEMS}
             value={formState.marginMode}
             onValueChange={value => handleInputChange('marginMode', value)}
           >

@@ -59,7 +59,7 @@ const INDICATORS: { kind: string; label: string; pane: 'overlay' | 'pane' }[] = 
 ];
 
 const TRIGGER =
-  'inline-flex h-6 items-center gap-1 px-1.5 text-[11px] text-rock/60 transition-colors hover:text-rock outline-none data-[state=open]:text-rock [&_svg]:shrink-0';
+  'inline-flex h-6 items-center gap-1 px-1.5 text-[11px] text-rock/60 transition-colors hover:text-rock outline-none data-open:text-rock [&_svg]:shrink-0';
 
 interface ChartActionsProps {
   onAddIndicator: (kind: string) => void;

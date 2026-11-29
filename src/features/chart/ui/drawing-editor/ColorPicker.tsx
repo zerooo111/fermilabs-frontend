@@ -39,7 +39,7 @@ function ColorPickerComponent({ label, value, onChange, disabled, className }: C
         aria-label={label}
         title={label}
         className={cn(
-          'inline-flex size-7 items-center justify-center outline-none transition-colors hover:bg-rock/10 disabled:pointer-events-none disabled:opacity-30 data-[state=open]:bg-rock/10',
+          'inline-flex size-7 items-center justify-center outline-none transition-colors hover:bg-rock/10 disabled:pointer-events-none disabled:opacity-30 data-open:bg-rock/10',
           className
         )}
       >

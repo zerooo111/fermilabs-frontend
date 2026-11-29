@@ -7,8 +7,7 @@
  */
 import { memo, useState } from 'react';
 import { Lock, LockOpen, PencilLine, Settings2, Trash2, type LucideIcon } from 'lucide-react';
-import * as PopoverPrimitive from '@radix-ui/react-popover';
-import { Popover, PopoverContent } from '@/shared/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,7 +31,7 @@ const LINE_STYLES = [
 ] as const;
 
 const BAR_BUTTON =
-  'inline-flex h-7 min-w-7 items-center justify-center gap-1 px-1.5 text-rock/60 outline-none transition-colors hover:bg-rock/10 hover:text-rock data-[state=open]:bg-rock/10 data-[state=open]:text-rock';
+  'inline-flex h-7 min-w-7 items-center justify-center gap-1 px-1.5 text-rock/60 outline-none transition-colors hover:bg-rock/10 hover:text-rock data-open:bg-rock/10 data-open:text-rock';
 
 function BarButton({
   label,
@@ -167,13 +166,29 @@ function DrawingToolbarComponent(props: DrawingToolbarProps) {
       {tool.editableText && <BarButton label="Edit text" icon={PencilLine} onClick={onEditText} />}
 
       {sections.length > 0 && (
-        <Popover open={settingsOpen} onOpenChange={onSettingsOpenChange}>
+        <Popover
+          open={settingsOpen}
+          onOpenChange={(open, details) => {
+            // Escape in a text / number field discards its draft; elsewhere it closes.
+            if (!open && details.reason === 'escape-key') {
+              const target = details.event?.target;
+              if (
+                target instanceof HTMLElement &&
+                target.matches('textarea, input[type=number], input[type=text]')
+              ) {
+                details.cancel();
+                return;
+              }
+            }
+            onSettingsOpenChange(open);
+          }}
+        >
           <Tooltip>
-            <TooltipTrigger asChild>
-              {/* The primitive forwards its ref, which the tooltip needs to anchor. */}
-              <PopoverPrimitive.Trigger className={BAR_BUTTON} aria-label="Drawing settings">
-                <Settings2 className="size-3.5" strokeWidth={1.75} />
-              </PopoverPrimitive.Trigger>
+            {/* One button is both triggers: it opens the panel and carries the tooltip. */}
+            <TooltipTrigger
+              render={<PopoverTrigger className={BAR_BUTTON} aria-label="Drawing settings" />}
+            >
+              <Settings2 className="size-3.5" strokeWidth={1.75} />
             </TooltipTrigger>
             <TooltipContent side="top">Settings</TooltipContent>
           </Tooltip>
@@ -181,17 +196,10 @@ function DrawingToolbarComponent(props: DrawingToolbarProps) {
             side="top"
             align="center"
             sideOffset={8}
-            // Always above the toolbar: flipping per tab height moved the panel
-            // under the pointer while switching tabs.
-            avoidCollisions={false}
-            className="flex max-h-[min(28rem,var(--radix-popover-content-available-height))] w-80 flex-col p-0"
+            // One height for every tab: a panel that grew and shrank with its tab
+            // flipped sides, and moved under the pointer while switching tabs.
+            className="flex h-[28rem] max-h-(--available-height) w-80 flex-col p-0"
             onPointerDown={e => e.stopPropagation()}
-            // Escape in a text / number field discards its draft; elsewhere it closes.
-            onEscapeKeyDown={e => {
-              const target = e.target as HTMLElement | null;
-              if (target?.matches('textarea, input[type=number], input[type=text]'))
-                e.preventDefault();
-            }}
           >
             <div className="flex items-center justify-between border-b border-outline px-3 py-2">
               <span className="text-xs font-medium text-rock">{tool.label}</span>

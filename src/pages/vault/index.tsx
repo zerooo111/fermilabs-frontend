@@ -335,6 +335,7 @@ function VaultPage() {
           {/* Token Selector */}
           <div className="p-4 border-b border-outline">
             <Select
+              items={tokens.map(token => ({ value: token.mint, label: token.name }))}
               value={selectedToken?.mint ?? ''}
               onValueChange={value => {
                 const token = tokens.find(t => t.mint === value);

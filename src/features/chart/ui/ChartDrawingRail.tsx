@@ -174,7 +174,7 @@ function FamilyButton({
         <DropdownMenuTrigger
           aria-label={`${family.name} tools`}
           title={`${family.name} tools`}
-          className="absolute -right-1 top-0 flex h-7 w-2 items-center justify-center text-rock/25 opacity-0 outline-none transition-opacity hover:text-rock group-hover/family:opacity-100 focus-visible:opacity-100 data-[state=open]:text-rock data-[state=open]:opacity-100"
+          className="absolute -right-1 top-0 flex h-7 w-2 items-center justify-center text-rock/25 opacity-0 outline-none transition-opacity hover:text-rock group-hover/family:opacity-100 focus-visible:opacity-100 data-open:text-rock data-open:opacity-100"
         >
           <ChevronRight className="size-2.5" strokeWidth={2.5} />
         </DropdownMenuTrigger>

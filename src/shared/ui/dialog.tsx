@@ -1,72 +1,144 @@
 import * as React from 'react';
-import * as DialogPrimitive from '@radix-ui/react-dialog';
+import {
+  Dialog as DialogRoot,
+  DialogBackdrop,
+  DialogClose as DialogClosePart,
+  DialogContent as DialogContentPart,
+  DialogDescription as DialogDescriptionPart,
+  DialogTitle as DialogTitlePart,
+  DialogTrigger as DialogTriggerPart,
+  type DialogProps,
+} from '@ui-sdk/react/dialog';
 import { X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { dialogMotion, dialogSurface, popupBackdrop, popupReset } from './popup';
 
-const Dialog = DialogPrimitive.Root;
-const DialogTrigger = DialogPrimitive.Trigger;
-const DialogClose = DialogPrimitive.Close;
-const DialogPortal = DialogPrimitive.Portal;
+/** The dialog's `modal` setting, so the content knows whether to dim the page. */
+const ModalContext = React.createContext<NonNullable<DialogProps['modal']>>(true);
 
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Overlay
-    ref={ref}
-    className={cn(
-      'fixed inset-0 z-50 bg-black/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-      className
-    )}
-    {...props}
-  />
-));
-DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
+/**
+ * A modal dialog shows in the browser's top layer and makes the rest of the
+ * page inert, so anything opened from under it (a wallet modal, say) must wait
+ * until it has closed. `onOpenChange` is `(open, details)`: `details.reason`
+ * says why ("outside-press", "escape-key", ...) and `details.cancel()` refuses.
+ *
+ * `modal={false}` puts the dialog beside the page: no backdrop, the page stays
+ * usable, and an outside press closes it only with `closeOnOutsidePress`.
+ */
+function Dialog(props: DialogProps) {
+  return (
+    <ModalContext.Provider value={props.modal ?? true}>
+      <DialogRoot {...props} />
+    </ModalContext.Provider>
+  );
+}
 
-const DialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        'fixed left-[50%] top-[50%] z-50 grid w-full max-w-md translate-x-[-50%] translate-y-[-50%] gap-4 border border-outline bg-background text-rock p-5 duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
-        className
-      )}
-      {...props}
-    >
+type AsChild = {
+  /** Use the single child element as this part instead of rendering the default one. */
+  asChild?: boolean;
+};
+
+function DialogTrigger({
+  asChild,
+  children,
+  render,
+  ...props
+}: React.ComponentProps<typeof DialogTriggerPart> & AsChild) {
+  if (asChild && React.isValidElement(children)) {
+    return <DialogTriggerPart render={children} {...props} />;
+  }
+  return (
+    <DialogTriggerPart render={render} {...props}>
       {children}
-      <DialogPrimitive.Close className="absolute right-3 top-3 text-rock/60 transition-colors hover:text-rock focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-amber-200">
-        <X className="size-4" />
-        <span className="sr-only">Close</span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-));
-DialogContent.displayName = DialogPrimitive.Content.displayName;
+    </DialogTriggerPart>
+  );
+}
+
+function DialogClose({
+  asChild,
+  children,
+  render,
+  ...props
+}: React.ComponentProps<typeof DialogClosePart> & AsChild) {
+  if (asChild && React.isValidElement(children)) {
+    return <DialogClosePart render={children} {...props} />;
+  }
+  return (
+    <DialogClosePart render={render} {...props}>
+      {children}
+    </DialogClosePart>
+  );
+}
+
+/**
+ * The dialog sheet. Draws the close button in the corner and, for a modal
+ * dialog, the backdrop that dims the page.
+ */
+function DialogContent({
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof DialogContentPart>, 'className' | 'children'> & {
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  const modal = React.useContext(ModalContext);
+  return (
+    <>
+      {modal === true && <DialogBackdrop className={popupBackdrop} />}
+      <DialogContentPart
+        className={cn(
+          popupReset,
+          dialogSurface,
+          dialogMotion,
+          'fixed top-1/2 left-1/2 grid w-full max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 p-5 outline-none',
+          className
+        )}
+        {...props}
+      >
+        {children}
+        <DialogClosePart
+          aria-label="Close"
+          className="absolute top-3 right-3 text-rock/60 transition-colors hover:text-rock focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </DialogClosePart>
+      </DialogContentPart>
+    </>
+  );
+}
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('flex flex-col gap-1.5', className)} {...props} />;
 }
 
-function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
+function DialogTitle({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof DialogTitlePart>, 'className'> & { className?: string }) {
   return (
-    <DialogPrimitive.Title
-      className={cn('text-base font-semibold leading-none', className)}
-      {...props}
-    />
+    <DialogTitlePart className={cn('text-base font-semibold leading-none', className)} {...props} />
   );
 }
 
 function DialogDescription({
   className,
+  asChild,
+  children,
+  render,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+}: Omit<React.ComponentProps<typeof DialogDescriptionPart>, 'className'> & {
+  className?: string;
+} & AsChild) {
+  const classes = cn('text-xs text-rock/60', className);
+  if (asChild && React.isValidElement(children)) {
+    return <DialogDescriptionPart render={children} className={classes} {...props} />;
+  }
   return (
-    <DialogPrimitive.Description className={cn('text-xs text-rock/60', className)} {...props} />
+    <DialogDescriptionPart render={render} className={classes} {...props}>
+      {children}
+    </DialogDescriptionPart>
   );
 }
 

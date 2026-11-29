@@ -101,7 +101,7 @@ export function DrawingSettingField({ field, drawing, update }: DrawingSettingFi
     return (
       <div className={SETTING_ROW}>
         <span>{field.label}</span>
-        <Select value={String(value)} onValueChange={set}>
+        <Select items={field.choices} value={String(value)} onValueChange={set}>
           <SelectTrigger size="sm" aria-label={field.label} className="h-7 min-w-28 px-2 text-xs">
             <SelectValue />
           </SelectTrigger>

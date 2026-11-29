@@ -117,7 +117,7 @@ function Choice<T extends string>({
 }) {
   return (
     <Row label={label}>
-      <Select value={value} onValueChange={v => onChange(v as T)}>
+      <Select items={choices} value={value} onValueChange={v => onChange(v as T)}>
         <SelectTrigger size="sm" aria-label={label} className="h-7 min-w-32 px-2 text-xs">
           <SelectValue />
         </SelectTrigger>
@@ -341,15 +341,10 @@ function ChartSettingsDialogComponent({
     onChange({ ...settings, [group]: { ...settings[group], ...value } });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} modal={false}>
-      <DialogContent
-        className="flex h-[min(30rem,calc(100vh-4rem))] max-w-xl flex-col gap-0 bg-surface p-0 shadow-2xl"
-        // Color and select popups render outside the dialog; don't close on them.
-        onInteractOutside={e => {
-          const target = e.target as HTMLElement | null;
-          if (target?.closest('[data-radix-popper-content-wrapper]')) e.preventDefault();
-        }}
-      >
+    // Beside the page, so the chart stays live behind it; a press on the page closes it.
+    // The color and select popups render inside the dialog, so they are not outside presses.
+    <Dialog open={open} onOpenChange={onOpenChange} modal={false} closeOnOutsidePress>
+      <DialogContent className="flex h-[min(30rem,calc(100vh-4rem))] max-w-xl flex-col gap-0 bg-surface p-0 shadow-2xl">
         <div className="border-b border-outline px-4 py-3">
           <DialogTitle className="text-sm font-medium">Chart settings</DialogTitle>
           <DialogDescription className="sr-only">
