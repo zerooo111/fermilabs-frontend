@@ -1,6 +1,7 @@
 /**
- * "Share my rank": a card with the wallet's alien, its rank and its points,
- * and three ways to share it: post on X, copy the image, download the image.
+ * "Share my rank": a card with the wallet's alien, its rank and the value
+ * the board ranks by (points, volume, trades), and three ways to share it:
+ * post on X, copy the image, download the image.
  * The preview is drawn in the page; the image is the same card painted on a
  * canvas (`lib/shareCard`). Neither shows the wallet address, and the post
  * doesn't either.
@@ -31,9 +32,11 @@ import {
   drawShareCard,
   rankFontSize,
   shareIntentUrl,
+  sharePageUrl,
   shareText,
   type ShareCardArgs,
 } from '../lib/shareCard';
+import { METRICS, type Metric } from '../model/metric';
 import { TintedAlien } from './Podium';
 
 const ACTION =
@@ -108,7 +111,7 @@ function CardPreview(args: ShareCardArgs) {
 }
 
 function ShareRank(args: ShareCardArgs) {
-  const { wallet, rank, points, total, periodLabel } = args;
+  const { wallet, rank, points, total, periodLabel, metric } = args;
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   const [status, setStatus] = useState('');
 
@@ -119,7 +122,7 @@ function ShareRank(args: ShareCardArgs) {
     let gone = false;
     setImage(null);
     setStatus('');
-    drawShareCard({ wallet, rank, points, total, periodLabel })
+    drawShareCard({ wallet, rank, points, total, periodLabel, metric })
       .then(blob => {
         if (gone) return;
         url = URL.createObjectURL(blob);
@@ -134,9 +137,12 @@ function ShareRank(args: ShareCardArgs) {
       gone = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [wallet, rank, points, total, periodLabel]);
+  }, [wallet, rank, points, total, periodLabel, metric]);
 
-  const intent = shareIntentUrl(shareText(rank, points), `${window.location.origin}/leaderboard`);
+  const intent = shareIntentUrl(
+    shareText(rank, points, metric, periodLabel),
+    sharePageUrl(window.location.origin, metric)
+  );
 
   const copy = async () => {
     if (!image) return;
@@ -192,16 +198,20 @@ export function ShareRankDialog({
   points,
   total,
   periodLabel,
+  metric = METRICS.points,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   wallet: string;
   rank: number;
+  /** The value the board ranks by. */
   points: number;
   /** Wallets on the board, for "Top 12%". */
   total: number;
   /** "Season 1", "Week 3". */
   periodLabel: string;
+  /** What the board ranks by. */
+  metric?: Metric;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -219,6 +229,7 @@ export function ShareRankDialog({
           points={points}
           total={total}
           periodLabel={periodLabel}
+          metric={metric}
         />
       </DialogContent>
     </Dialog>

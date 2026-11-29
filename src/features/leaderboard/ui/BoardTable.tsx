@@ -1,12 +1,14 @@
 /**
  * The ranked rows of one board page. With room it is a table: rank and its
- * move, wallet, top source, this week's points, points. Narrower than 640px
- * (a phone) each row packs into rank, alien, wallet and points, and the
- * whole row opens the wallet. The layout follows the table's own width, not
- * the window's, so it holds up whatever sits beside it. The connected
- * wallet's row and a searched wallet's row are marked, and when the
- * connected wallet is on another page its rows are pinned above or below
- * this one.
+ * move, wallet, then the columns of what the board ranks by. Points has top
+ * source, this week's points and points; a trading board has a second number
+ * (trades beside volume, volume beside trades or PnL) and the ranked one.
+ * Narrower than 640px (a phone) each row packs into rank, alien, wallet and
+ * the ranked value, and the whole row opens the wallet. The layout follows
+ * the table's own width, not the window's, so it holds up whatever sits
+ * beside it. The connected wallet's row and a searched wallet's row are
+ * marked, and when the connected wallet is on another page its rows are
+ * pinned above or below this one.
  */
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
@@ -22,11 +24,34 @@ import {
 } from '@/features/points';
 import type { BoardRow } from '../api/leaderboardClient';
 import { TOP_N, barPercent, rowDelta, weekPoints, type Delta, type Pinned } from '../model/board';
+import { METRICS, count, usdWhole, type Metric } from '../model/metric';
+import { spokenAmount, valueTone } from '../lib/value';
 import { DeltaTag } from './atoms';
 
-/** Column widths in px: the mockup's, and a tighter set for a narrow table. */
-const WIDE = { source: 130, week: 120, points: 130 };
-const NARROW = { source: 100, week: 84, points: 104 };
+/**
+ * Column widths in px: the mockup's, and a tighter set for a narrow table.
+ * `second` and `value` grow past these when a number needs more room.
+ */
+const WIDE = { source: 130, week: 120, second: 120, value: 130 };
+const NARROW = { source: 100, week: 84, second: 88, value: 104 };
+
+/** The second number on a trading board: its column name and how it reads. */
+const SECOND = {
+  volume: {
+    label: 'Volume',
+    of: (r: BoardRow) => r.volume_usd,
+    format: usdWhole,
+    phone: (n: number) => `${usdWhole(n)} vol`,
+    spoken: METRICS.volume.amount,
+  },
+  trades: {
+    label: 'Trades',
+    of: (r: BoardRow) => r.trades,
+    format: count,
+    phone: METRICS.trades.amount,
+    spoken: METRICS.trades.amount,
+  },
+};
 
 // The columns come from variables set on the table, so the header and every
 // row line up. The table measures itself (`@container`): phone rows below
@@ -38,7 +63,7 @@ const ROW_HEIGHT = 'h-[62px] @[640px]:h-[54px]';
 const PHONE_TOP_RULE = 'border-t border-outline @[640px]:border-t-0';
 
 // The full address replaces the short one once the table is wide enough to
-// fit it, which depends on how many of the two optional columns are showing.
+// fit it, which depends on how many of the optional columns are showing.
 const ADDRESS = [
   { short: '@[780px]:hidden', full: 'hidden @[780px]:inline' },
   { short: '@[930px]:hidden', full: 'hidden @[930px]:inline' },
@@ -121,9 +146,13 @@ function Skipped({ count }: { count: number }) {
         LINE
       )}
     >
-      <span aria-hidden>· · ·&nbsp;</span>
+      <span aria-hidden className="mr-[1ch]">
+        · · ·
+      </span>
       {count.toLocaleString('en-US')} more
-      <span aria-hidden>&nbsp;· · ·</span>
+      <span aria-hidden className="ml-[1ch]">
+        · · ·
+      </span>
     </li>
   );
 }
@@ -140,6 +169,7 @@ export function BoardTable({
   showSeasonWeekColumn,
   showSource,
   leaderPoints,
+  metric = METRICS.points,
   rowRef,
   emptyTitle,
 }: {
@@ -160,23 +190,44 @@ export function BoardTable({
   /** "This week" is a number of its own, not the same as "Points". */
   showSeasonWeekColumn: boolean;
   showSource: boolean;
-  /** Rank 1's points: the scale of the bar behind each row. */
+  /** Rank 1's value: the scale of the bar behind each row. */
   leaderPoints: number | undefined;
+  /** What the board ranks by; each row's `points` holds that value. */
+  metric?: Metric;
   rowRef?: (wallet: string, el: HTMLElement | null) => void;
   emptyTitle: string;
 }) {
   if (error) return <Notice title="Couldn't load the leaderboard.">Try again in a minute.</Notice>;
   if (rows?.length === 0) return <Notice title={emptyTitle} />;
 
-  const extra = rows ? (pinned?.rows ?? []) : [];
-  const rank = rankColumn([...(rows ?? []), ...extra], baseline);
+  // Top source and "this week" belong to points; a trading board has its second number instead.
+  const trading = metric.id !== 'points';
+  const withSource = !trading && showSource;
+  const withWeek = !trading && showSeasonWeekColumn;
+  const second = trading && metric.secondary ? SECOND[metric.secondary] : null;
+
+  const all = [...(rows ?? []), ...(rows ? (pinned?.rows ?? []) : [])];
+  const rank = rankColumn(all, baseline);
+  const longest = (text: (r: BoardRow) => string) =>
+    all.reduce((n, r) => Math.max(n, text(r).length), 0);
+  const valueWidth = monoWidth(
+    longest(r => metric.format(r.points)),
+    16
+  );
+  const secondWidth = second
+    ? monoWidth(
+        longest(r => second.format(second.of(r) ?? 0)),
+        13
+      )
+    : 0;
   const columns = (rankWidth: number, w: typeof WIDE) =>
     [
       `${rankWidth}px`,
       'minmax(0,1fr)',
-      showSource && `${w.source}px`,
-      showSeasonWeekColumn && `${w.week}px`,
-      `${w.points}px`,
+      withSource && `${w.source}px`,
+      withWeek && `${w.week}px`,
+      second && `${Math.max(w.second, secondWidth)}px`,
+      `${Math.max(w.value, valueWidth)}px`,
     ]
       .filter(Boolean)
       .join(' ');
@@ -185,13 +236,42 @@ export function BoardTable({
     '--lb-cols': columns(rank.narrow, NARROW),
     '--lb-cols-wide': columns(rank.wide, WIDE),
   } as CSSProperties;
-  const address = ADDRESS[(showSource ? 1 : 0) + (showSeasonWeekColumn ? 1 : 0)];
+  const address = ADDRESS[(withSource ? 1 : 0) + (withWeek ? 1 : 0) + (second ? 1 : 0)];
 
   const row = (r: BoardRow, bar: number) => {
     const isMe = r.wallet === me;
     const isFound = !isMe && r.wallet === find;
-    const source = showSource && r.top_source ? CATEGORY_LABELS[r.top_source] : undefined;
-    const week = showSeasonWeekColumn ? weekPoints(r, boardEpoch) : null;
+    // A trading account whose owner isn't known has no points page to open.
+    const account = !!r.account_only;
+    const source = withSource && r.top_source ? CATEGORY_LABELS[r.top_source] : undefined;
+    const week = withWeek ? weekPoints(r, boardEpoch) : null;
+    const secondValue = second ? second.of(r) : undefined;
+    const under = account ? 'Account' : source;
+    const who = (
+      <>
+        <PixelAlien wallet={r.wallet} className="w-[33px]" />
+        <span className="flex min-w-0 flex-col">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-mono text-sm">
+              {account ? (
+                shortAddress(r.wallet)
+              ) : (
+                <>
+                  <span className={address.short}>{shortAddress(r.wallet)}</span>
+                  <span className={address.full}>{r.wallet}</span>
+                </>
+              )}
+            </span>
+            {isMe && <Tag className="border-amber-200/70 text-amber-200">You</Tag>}
+            {isFound && <Tag className="border-lichen/70 text-lichen">Found</Tag>}
+            {account && (
+              <Tag className="hidden border-rock/25 text-rock/60 @[640px]:block">Account</Tag>
+            )}
+          </span>
+          {under && <span className="truncate text-xs text-rock/65 @[640px]:hidden">{under}</span>}
+        </span>
+      </>
+    );
     return (
       <li
         key={r.wallet}
@@ -233,41 +313,57 @@ export function BoardTable({
           <DeltaTag delta={rowDelta(r, baseline)} className="text-[11px] @[640px]:text-xs" />
         </span>
 
-        {/* In a phone row the link's ::after covers the row, so all of it opens the wallet. */}
-        <Link
-          to={walletPointsPath(r.wallet)}
-          className="flex min-w-0 items-center gap-3 self-stretch text-rock transition-colors duration-150 hover:text-amber-200 after:absolute after:inset-0 after:z-10 @[640px]:gap-3.5 @[640px]:after:hidden"
-        >
-          <PixelAlien wallet={r.wallet} className="w-[33px]" />
-          <span className="flex min-w-0 flex-col">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-mono text-sm">
-                <span className={address.short}>{shortAddress(r.wallet)}</span>
-                <span className={address.full}>{r.wallet}</span>
-              </span>
-              {isMe && <Tag className="border-amber-200/70 text-amber-200">You</Tag>}
-              {isFound && <Tag className="border-lichen/70 text-lichen">Found</Tag>}
-            </span>
-            {source && (
-              <span className="truncate text-xs text-rock/65 @[640px]:hidden">{source}</span>
-            )}
+        {account ? (
+          <span
+            title={r.wallet}
+            className="flex min-w-0 items-center gap-3 self-stretch text-rock @[640px]:gap-3.5"
+          >
+            {who}
           </span>
-        </Link>
+        ) : (
+          // In a phone row the link's ::after covers the row, so all of it opens the wallet.
+          <Link
+            to={walletPointsPath(r.wallet)}
+            className="flex min-w-0 items-center gap-3 self-stretch text-rock transition-colors duration-150 hover:text-amber-200 after:absolute after:inset-0 after:z-10 @[640px]:gap-3.5 @[640px]:after:hidden"
+          >
+            {who}
+          </Link>
+        )}
 
-        {showSource && (
+        {withSource && (
           <span className="hidden truncate text-[13px] text-rock/72 @[640px]:block">{source}</span>
         )}
-        {showSeasonWeekColumn && (
+        {withWeek && (
           <span className="hidden text-right font-mono text-[13px] tabular-nums @[640px]:block">
             {week !== null && <Week value={week} />}
           </span>
         )}
+        {second && (
+          <span className="hidden text-right font-mono text-[13px] text-rock/65 tabular-nums @[640px]:block">
+            {secondValue !== undefined && (
+              <>
+                <span aria-hidden>{second.format(secondValue)}</span>
+                <span className="sr-only">{second.spoken(secondValue)}</span>
+              </>
+            )}
+          </span>
+        )}
         <span className="flex flex-col items-end font-mono leading-tight tabular-nums">
-          <span className="text-[15px] text-rock @[640px]:text-base">
-            {points(r.points)}
-            <span className="sr-only"> points</span>
+          <span
+            className={cn(
+              'text-[15px] @[640px]:text-base',
+              valueTone(metric, r.points) ?? 'text-rock'
+            )}
+          >
+            <span aria-hidden>{metric.format(r.points)}</span>
+            <span className="sr-only">{spokenAmount(metric, r.points)}</span>
           </span>
           {week !== null && <Week value={week} className="text-[11px] @[640px]:hidden" />}
+          {second && secondValue !== undefined && (
+            <span className="text-[11px] text-rock/60 @[640px]:hidden">
+              {second.phone(secondValue)}
+            </span>
+          )}
         </span>
       </li>
     );
@@ -285,9 +381,10 @@ export function BoardTable({
       >
         <span>Rank</span>
         <span>Wallet</span>
-        {showSource && <span>Top source</span>}
-        {showSeasonWeekColumn && <span className="text-right">This week</span>}
-        <span className="text-right">Points</span>
+        {withSource && <span>Top source</span>}
+        {withWeek && <span className="text-right">This week</span>}
+        {second && <span className="text-right">{second.label}</span>}
+        <span className="text-right">{metric.label}</span>
       </div>
 
       {!rows ? (

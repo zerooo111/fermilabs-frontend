@@ -1,13 +1,15 @@
 /**
  * The picture behind "Share my rank": a 1200 x 630 card with the wallet's
- * alien standing in an amber beam, its rank, where that puts it and its
- * points. The words and measurements come from the small plain functions
+ * alien standing in an amber beam, its rank, where that puts it and the
+ * value the board ranks by. The words and measurements come from the small plain functions
  * below, which the dialog's preview uses too, so the preview and the image
  * agree. `drawShareCard` paints them on a canvas and returns a PNG.
  */
 import { H as ALIEN_H, W as ALIEN_W, alienSprite } from '@/features/points/model/alienSprite';
 import { points } from '@/features/points/model/format';
 import { standing } from '../model/board';
+import { METRICS, type Metric } from '../model/metric';
+import { periodPhrase } from './copy';
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -27,10 +29,13 @@ export interface Rect {
 export interface ShareCardArgs {
   wallet: string;
   rank: number;
+  /** The value the board ranks by: points, or volume, trades, PnL. */
   points: number;
   total: number;
   /** "Season 1", "Week 3". */
   periodLabel: string;
+  /** What the board ranks by; points when left out. */
+  metric?: Metric;
 }
 
 /** Where things sit on the card, in card pixels. Text is placed by baseline. */
@@ -127,7 +132,7 @@ export function rankFontSize(rankText: string): number {
   return 84;
 }
 
-/** The card's three lines: "#42", "Top 100", "4,310 pts · Season 1". */
+/** The card's three lines: "#42", "Top 100", "4,310 pts · Season 1" (or "$12,400 volume · This week"). */
 export function cardText(args: Omit<ShareCardArgs, 'wallet'>): {
   rank: string;
   standing: string;
@@ -136,13 +141,39 @@ export function cardText(args: Omit<ShareCardArgs, 'wallet'>): {
   return {
     rank: `#${args.rank.toLocaleString('en-US')}`,
     standing: standing(args.rank, args.total),
-    detail: `${points(args.points)} pts · ${args.periodLabel}`,
+    detail: `${(args.metric ?? METRICS.points).amount(args.points)} · ${args.periodLabel}`,
   };
 }
 
-/** The post's words. The wallet address is never part of them. */
-export function shareText(rank: number, pts: number): string {
-  return `I'm #${rank.toLocaleString('en-US')} on the @FermiTrade points leaderboard with ${points(pts)} points.`;
+/**
+ * The post's words. The wallet address is never part of them. A trading
+ * board says what it ranks by and, given the period tab's label, when:
+ * "I'm #42 by volume on the @FermiTrade leaderboard with $12,400 traded this week."
+ */
+export function shareText(
+  rank: number,
+  value: number,
+  metric: Metric = METRICS.points,
+  periodLabel?: string
+): string {
+  const place = `I'm #${rank.toLocaleString('en-US')}`;
+  if (metric.id === 'points') {
+    return `${place} on the @FermiTrade points leaderboard with ${points(value)} points.`;
+  }
+  const what =
+    metric.id === 'volume'
+      ? `${metric.format(value)} traded`
+      : metric.id === 'pnl'
+        ? `${metric.format(value)} realised PnL`
+        : metric.amount(value);
+  const by = metric.id === 'pnl' ? 'PnL' : metric.id;
+  const when = periodLabel ? ` ${periodPhrase(periodLabel)}` : '';
+  return `${place} by ${by} on the @FermiTrade leaderboard with ${what}${when}.`;
+}
+
+/** The link a post carries: the leaderboard, on the board that was shared. */
+export function sharePageUrl(origin: string, metric: Metric = METRICS.points): string {
+  return `${origin}/leaderboard${metric.id === 'points' ? '' : `?metric=${metric.id}`}`;
 }
 
 /** X's "write a post" link, with the text and a link filled in. */

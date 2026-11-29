@@ -1,11 +1,11 @@
 /**
  * The top of the leaderboard page: the headline, a line of plain copy and up
- * to three facts about the running week, with the podium beside them. On
+ * to three facts about the board, with the podium beside them. On
  * narrower screens the podium moves under the headline and the facts follow
  * it. Two checker strips run along the bottom edge.
  */
 import type { ReactNode } from 'react';
-import { Bone, points, useNow } from '@/features/points';
+import { Bone, useNow } from '@/features/points';
 import { cn } from '@/shared/lib/utils';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -48,33 +48,44 @@ function Tile({
   );
 }
 
+/** The third fact: "This week +31,870", "Volume $1,284,300". */
+export interface HeroStat {
+  label: string;
+  /** Already formatted. */
+  value: string;
+  /** `gain` is the green-grey of points earned; plain otherwise. */
+  tone?: 'gain';
+}
+
 export function Hero({
+  title = 'Points',
   kicker,
   live,
   closesAtMs,
-  wallets,
-  weekPoints,
-  weekPointsLabel = 'This week',
+  total,
+  totalLabel = 'Wallets',
+  stat,
   blurb,
   children,
 }: {
+  /** The headline's first word: "Points leaderboard", "Volume leaderboard". */
+  title?: string;
   /** "Season 1 · Week 4". */
   kicker: string;
   /** The week is running: the kicker gets a blinking square. */
   live: boolean;
   /** When the running week ends; null hides the countdown. */
   closesAtMs: number | null;
-  /** Wallets on the board; undefined while it loads. */
-  wallets: number | undefined;
-  /** Points earned in the board's week; null or undefined hides the tile. */
-  weekPoints: number | null | undefined;
-  /** "This week", or "Week 3" when the newest results are an earlier week's. */
-  weekPointsLabel?: string;
+  /** How many are on the board; undefined while it loads. */
+  total: number | undefined;
+  /** "Wallets", or "Traders" on a trading board. */
+  totalLabel?: string;
+  /** Null or undefined hides the tile. */
+  stat?: HeroStat | null;
   blurb: string;
   /** The podium. */
   children: ReactNode;
 }) {
-  const hasWeekPoints = typeof weekPoints === 'number';
   return (
     <section className="relative overflow-hidden border-b border-outline">
       <div aria-hidden className="absolute inset-x-0 bottom-0 flex flex-col text-dark-forest">
@@ -98,7 +109,7 @@ export function Hero({
             </span>
           </p>
           <h1 className="font-serif text-[46px] leading-none font-normal tracking-[-0.02em] md:text-[64px] min-[1136px]:text-[clamp(64px,5.3vw,76px)] min-[1136px]:leading-[0.98]">
-            Points <br className="hidden min-[1136px]:block" />
+            {title} <br className="hidden min-[1136px]:block" />
             leaderboard
           </h1>
           <p className="font-serif text-[22px] leading-[1.4] text-amber-200 italic md:text-[30px]">
@@ -114,16 +125,15 @@ export function Hero({
                 <ClosesIn to={closesAtMs} />
               </Tile>
             )}
-            <Tile label="Wallets">
-              {wallets === undefined ? (
-                <Bone className="h-7 w-16" />
-              ) : (
-                wallets.toLocaleString('en-US')
-              )}
+            <Tile label={totalLabel}>
+              {total === undefined ? <Bone className="h-7 w-16" /> : total.toLocaleString('en-US')}
             </Tile>
-            {hasWeekPoints && (
-              <Tile label={weekPointsLabel} valueClassName="text-lichen">
-                +{points(weekPoints)}
+            {stat && (
+              <Tile
+                label={stat.label}
+                valueClassName={stat.tone === 'gain' ? 'text-lichen' : undefined}
+              >
+                {stat.value}
               </Tile>
             )}
           </dl>

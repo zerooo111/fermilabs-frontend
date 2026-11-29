@@ -1,16 +1,20 @@
 /**
  * The top three wallets, each standing in the beam of a small hovering UFO:
  * second on the left, first in the middle with the tallest beam, third on the
- * right. Under each beam is a card with the rank, wallet and points, which
- * links to that wallet's points page.
+ * right. Under each beam is a card with the rank, wallet and the value the
+ * board ranks by, which links to that wallet's points page (a trading
+ * account whose owner isn't known has no such page, so its card is plain).
  */
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bone, ScoreCount, points, shortAddress, walletPointsPath } from '@/features/points';
+import { Bone, points, shortAddress, walletPointsPath } from '@/features/points';
 import { H, W, alienSprite } from '@/features/points/model/alienSprite';
 import { cn } from '@/shared/lib/utils';
 import type { BoardRow } from '../api/leaderboardClient';
 import { weekPoints } from '../model/board';
+import { METRICS, type Metric } from '../model/metric';
+import { spokenAmount, valueTone } from '../lib/value';
+import { CountUp } from './atoms';
 
 const UFO_ROWS = [
   '.....#####.....',
@@ -119,10 +123,13 @@ function Beam({ slot, children }: { slot: (typeof SLOTS)[number]; children?: Rea
 export function Podium({
   rows,
   boardEpoch,
+  metric = METRICS.points,
 }: {
   /** The board's first rows; undefined while they load. */
   rows: BoardRow[] | undefined;
   boardEpoch: number | null;
+  /** What the board ranks by. */
+  metric?: Metric;
 }) {
   if (!rows) {
     return (
@@ -154,8 +161,45 @@ export function Podium({
         const slot = SLOTS[i];
         const first = row.rank === 1;
         const tag = PLACE_TAGS[row.rank];
-        // On a week board the points are the week's, so the line would repeat them.
-        const week = boardEpoch === null ? weekPoints(row, boardEpoch) : null;
+        // Points only, and on a week board the points are the week's, so the line would repeat them.
+        const week =
+          metric.id === 'points' && boardEpoch === null ? weekPoints(row, boardEpoch) : null;
+        const card = (
+          <>
+            <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+              <span
+                className={cn(
+                  'font-mono text-2xl leading-none tabular-nums sm:text-[40px]',
+                  first ? 'text-amber-200' : 'text-lichen'
+                )}
+              >
+                {String(row.rank).padStart(2, '0')}
+              </span>
+              <span
+                aria-hidden={row.account_only || undefined}
+                className="hidden text-[11px] tracking-[0.18em] text-rock/60 uppercase sm:inline"
+              >
+                {tag}
+              </span>
+            </span>
+            <span className="truncate font-mono text-[11px] leading-4 text-rock/75 group-hover:text-amber-200 sm:text-sm sm:leading-5 sm:text-rock sm:group-hover:text-amber-200">
+              {shortAddress(row.wallet)}
+            </span>
+            <CountUp
+              value={row.points}
+              format={metric.format}
+              className={cn(
+                'truncate font-mono text-[15px] leading-[22px] tabular-nums sm:text-2xl sm:leading-[35px]',
+                valueTone(metric, row.points)
+              )}
+            />
+            {week !== null && (
+              <span className="hidden font-mono text-[13px] leading-[19px] text-success tabular-nums sm:block">
+                +{points(week)} this week
+              </span>
+            )}
+          </>
+        );
         return (
           <li
             key={row.wallet}
@@ -167,49 +211,35 @@ export function Podium({
                 className="absolute bottom-[14px] left-1/2 -ml-[27px] w-[55px] sm:bottom-[26px] sm:-ml-[44px] sm:w-[88px]"
               />
             </Beam>
-            <Link
-              to={walletPointsPath(row.wallet)}
-              title={row.wallet}
-              aria-label={[
-                tag,
-                shortAddress(row.wallet),
-                `${points(row.points)} points`,
-                week !== null ? `${points(week)} this week` : null,
-              ]
-                .filter(Boolean)
-                .join(', ')}
-              className={cn(
-                CARD,
-                'group text-rock transition-colors duration-150 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200',
-                first ? 'border-t-amber-200' : 'border-t-lichen'
-              )}
-            >
-              <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                <span
-                  className={cn(
-                    'font-mono text-2xl leading-none tabular-nums sm:text-[40px]',
-                    first ? 'text-amber-200' : 'text-lichen'
-                  )}
-                >
-                  {String(row.rank).padStart(2, '0')}
-                </span>
-                <span className="hidden text-[11px] tracking-[0.18em] text-rock/60 uppercase sm:inline">
-                  {tag}
-                </span>
-              </span>
-              <span className="truncate font-mono text-[11px] leading-4 text-rock/75 group-hover:text-amber-200 sm:text-sm sm:leading-5 sm:text-rock sm:group-hover:text-amber-200">
-                {shortAddress(row.wallet)}
-              </span>
-              <ScoreCount
-                value={row.points}
-                className="truncate font-mono text-[15px] leading-[22px] tabular-nums sm:text-2xl sm:leading-[35px]"
-              />
-              {week !== null && (
-                <span className="hidden font-mono text-[13px] leading-[19px] text-success tabular-nums sm:block">
-                  +{points(week)} this week
-                </span>
-              )}
-            </Link>
+            {row.account_only ? (
+              <div
+                title={row.wallet}
+                className={cn(CARD, 'text-rock', first ? 'border-t-amber-200' : 'border-t-lichen')}
+              >
+                <span className="sr-only">{tag}, trading account, </span>
+                {card}
+              </div>
+            ) : (
+              <Link
+                to={walletPointsPath(row.wallet)}
+                title={row.wallet}
+                aria-label={[
+                  tag,
+                  shortAddress(row.wallet),
+                  spokenAmount(metric, row.points),
+                  week !== null ? `${points(week)} this week` : null,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                className={cn(
+                  CARD,
+                  'group text-rock transition-colors duration-150 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200',
+                  first ? 'border-t-amber-200' : 'border-t-lichen'
+                )}
+              >
+                {card}
+              </Link>
+            )}
           </li>
         );
       })}

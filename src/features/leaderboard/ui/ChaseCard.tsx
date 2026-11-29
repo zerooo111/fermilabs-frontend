@@ -1,17 +1,20 @@
 /**
- * The "Your rank" card under the hero: the connected wallet's rank and
- * points, how many points it is from the rank above and from the top 10, and
- * the two things to do next (earn more, share). It also covers a wallet that
- * isn't connected, is still loading, or isn't on this board yet.
- * `ChaseBarMobile` is the short version pinned to the bottom of a phone.
+ * The "Your rank" card under the hero: the connected wallet's rank and the
+ * value the board ranks by (points, volume, trades), how far it is from the
+ * rank above and from the top 10, and the two things to do next (earn or
+ * trade more, share). It also covers a wallet that isn't connected, is still
+ * loading, or isn't on this board yet. `ChaseBarMobile` is the short version
+ * pinned to the bottom of a phone.
  */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bone, ScoreCount, points, shortAddress } from '@/features/points';
+import { Bone, shortAddress } from '@/features/points';
 import { cn } from '@/shared/lib/utils';
 import type { BoardMe } from '../api/leaderboardClient';
 import type { Chase, Delta } from '../model/board';
-import { ChaseBar, DeltaTag, Kicker } from './atoms';
+import { METRICS, type Metric } from '../model/metric';
+import { boardPhrase } from '../lib/copy';
+import { ChaseBar, CountUp, DeltaTag, Kicker } from './atoms';
 import { PixelUfo, TintedAlien } from './Podium';
 
 const BLOCK = 'px-4 py-4 md:px-6 md:py-5';
@@ -22,14 +25,14 @@ const SECONDARY = 'border border-rock/28 text-rock hover:border-rock/50 hover:bg
 
 const rankText = (rank: number) => `#${rank.toLocaleString('en-US')}`;
 const barLabel = (next: NonNullable<Chase['next']>) =>
-  `${next.percent} percent of the way to rank ${next.rank}`;
+  `${Math.max(0, next.percent)} percent of the way to rank ${next.rank}`;
 
 function Mono({ children, className }: { children: ReactNode; className?: string }) {
   return <span className={cn('font-mono tabular-nums', className)}>{children}</span>;
 }
 
 /** The middle of the card for a ranked wallet; null when there's nothing to say. */
-function chaseLines(rank: number, chase: Chase | null): ReactNode {
+function chaseLines(rank: number, chase: Chase | null, metric: Metric): ReactNode {
   const next = rank > 1 ? (chase?.next ?? null) : null;
   const top10 = chase?.top10Gap ?? null;
   if (rank > 1 && !next && top10 === null) return null;
@@ -39,7 +42,7 @@ function chaseLines(rank: number, chase: Chase | null): ReactNode {
         <p className="text-[15px]">You're in first place.</p>
       ) : next && next.gap > 0 ? (
         <p className="text-[15px]">
-          <Mono className="text-amber-200">{points(next.gap)} pts</Mono> to overtake{' '}
+          <Mono className="text-amber-200">{metric.gap(next.gap)}</Mono> to overtake{' '}
           <Mono>
             {rankText(next.rank)} {shortAddress(next.wallet)}
           </Mono>
@@ -56,10 +59,12 @@ function chaseLines(rank: number, chase: Chase | null): ReactNode {
       {top10 !== null &&
         (top10 > 0 ? (
           <p className="text-[13px] text-rock/65">
-            <Mono className="text-rock">{points(top10)} pts</Mono> to reach the top 10.
+            <Mono className="text-rock">{metric.gap(top10)}</Mono> to reach the top 10.
           </p>
         ) : (
-          <p className="text-[13px] text-rock/65">Tied on points with #10.</p>
+          <p className="text-[13px] text-rock/65">
+            {metric.id === 'points' ? 'Tied on points with #10.' : 'Tied with #10.'}
+          </p>
         ))}
     </>
   );
@@ -71,7 +76,8 @@ export function ChaseCard({
   chase,
   delta,
   boardLabel,
-  earnHref,
+  action,
+  metric = METRICS.points,
   onShare,
   onConnect,
   className,
@@ -82,9 +88,12 @@ export function ChaseCard({
   me: BoardMe | null | undefined;
   chase: Chase | null;
   delta: Delta | null;
-  /** "Week 3", "Season 1". */
+  /** The period tab's label: "Week 3", "Season 1", "This week", "24h". */
   boardLabel: string;
-  earnHref: string;
+  /** How to climb: "Earn more points" or "Trade", and where that goes. */
+  action: { label: string; href: string };
+  /** What the board ranks by. */
+  metric?: Metric;
   onShare: () => void;
   /** Given, a wallet that isn't connected gets a "Connect wallet" button. */
   onConnect?: () => void;
@@ -116,8 +125,13 @@ export function ChaseCard({
   } else if (!me || rank === null) {
     identity = (
       <>
-        <p className="mt-1 text-[15px]">You're not on the {boardLabel} board yet.</p>
-        <p className="mt-0.5 text-[13px] text-rock/65">Earn points to get ranked.</p>
+        <p className="mt-1 text-[15px]">
+          {metric.id === 'points' ? "You're not on" : 'You have no trades on'}{' '}
+          {boardPhrase(boardLabel)} yet.
+        </p>
+        <p className="mt-0.5 text-[13px] text-rock/65">
+          {metric.id === 'points' ? 'Earn points to get ranked.' : 'Trade to get ranked.'}
+        </p>
       </>
     );
   } else {
@@ -129,16 +143,16 @@ export function ChaseCard({
           <DeltaTag delta={delta} className="text-sm" />
         </p>
         <p className="mt-0.5 font-mono text-[13px] text-rock/70 tabular-nums">
-          <ScoreCount value={me.points} /> pts
+          <CountUp value={me.points} format={metric.amount} />
         </p>
       </>
     );
-    middle = chaseLines(rank, chase);
+    middle = chaseLines(rank, chase, metric);
   }
 
-  const earn = (primary: boolean) => (
-    <Link to={earnHref} className={cn(ACTION, primary ? PRIMARY : SECONDARY)}>
-      Earn more points
+  const climb = (primary: boolean) => (
+    <Link to={action.href} className={cn(ACTION, primary ? PRIMARY : SECONDARY)}>
+      {action.label}
     </Link>
   );
 
@@ -196,7 +210,7 @@ export function ChaseCard({
             Connect wallet
           </button>
         )}
-        {earn(!!wallet || !onConnect)}
+        {climb(!!wallet || !onConnect)}
         {(canShare || loading) && (
           <button
             type="button"
@@ -218,31 +232,34 @@ export function ChaseBarMobile({
   me,
   chase,
   delta,
+  metric = METRICS.points,
 }: {
   wallet: string | undefined;
   me: BoardMe | null | undefined;
   chase: Chase | null;
   delta: Delta | null;
+  metric?: Metric;
 }) {
   if (!wallet || !me || me.rank === null) return null;
   const rank = me.rank;
   const next = rank > 1 ? (chase?.next ?? null) : null;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2.5 border-t border-amber-200 bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] text-rock md:hidden">
+    // It sits on the app's status strip (24px, fixed to the bottom), which would otherwise cover the bar.
+    <div className="fixed inset-x-0 bottom-6 z-30 flex flex-col gap-2.5 border-t border-amber-200 bg-surface px-4 pt-3 pb-4 text-rock md:hidden">
       <div className="flex items-center gap-3">
         <TintedAlien wallet={wallet} className="w-11 text-amber-200" />
-        <span className="font-mono text-2xl text-amber-200 tabular-nums">
+        <span className="flex-none font-mono text-2xl text-amber-200 tabular-nums">
           <span className="sr-only">Your rank: </span>
           {rankText(rank)}
         </span>
         <DeltaTag delta={delta} className="text-xs" />
-        <span className="min-w-0 flex-1 text-right text-[13px]">
+        <span className="min-w-0 flex-1 text-right text-[13px] leading-snug text-balance">
           {rank === 1 ? (
             'First place'
           ) : next && next.gap > 0 ? (
             <>
-              <Mono className="text-amber-200">{points(next.gap)} pts</Mono> to{' '}
-              <Mono>{rankText(next.rank)}</Mono>
+              <Mono className="text-amber-200">{metric.gap(next.gap)}</Mono> to{' '}
+              <Mono className="whitespace-nowrap">{rankText(next.rank)}</Mono>
             </>
           ) : next ? (
             <>

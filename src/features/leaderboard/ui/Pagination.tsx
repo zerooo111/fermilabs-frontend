@@ -30,17 +30,22 @@ function PageButton({
   );
 }
 
+const WALLETS: [string, string] = ['wallet', 'wallets'];
+
 export function Pagination({
   page,
   pages,
   total,
+  unit = WALLETS,
   onPage,
 }: {
   /** The page being shown, from 1. */
   page: number;
   pages: number;
-  /** Wallets on the board. */
+  /** How many are on the board. */
   total: number;
+  /** What they are called, one and many: wallets, or traders on a trading board. */
+  unit?: [one: string, many: string];
   onPage: (page: number) => void;
 }) {
   const first = page <= 1;
@@ -54,7 +59,7 @@ export function Pagination({
         Page <span className="font-mono text-rock tabular-nums">{points(page)}</span> of{' '}
         <span className="font-mono tabular-nums">{points(pages)}</span> ·{' '}
         <span className="font-mono tabular-nums">{points(total)}</span>{' '}
-        {total === 1 ? 'wallet' : 'wallets'}
+        {total === 1 ? unit[0] : unit[1]}
       </p>
       <div className="flex gap-2">
         <PageButton label="First page" onClick={() => onPage(1)} disabled={first}>

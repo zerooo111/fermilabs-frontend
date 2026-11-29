@@ -1,5 +1,5 @@
 /** Small pieces every part of the leaderboard uses. */
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/shared/lib/utils';
 import type { Delta } from '../model/board';
 
@@ -79,5 +79,65 @@ export function ChaseBar({
         style={{ left: `calc(${solid} + 12px)` }}
       />
     </div>
+  );
+}
+
+const COUNT_MS = 900;
+
+const reducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * A number that counts up from zero to `value` when it first shows, written
+ * with `format` ("$12,400", "318"). Reduced motion shows the final value
+ * straight away. The count only ever sits between zero and the value.
+ */
+export function CountUp({
+  value,
+  format,
+  className,
+}: {
+  value: number;
+  format: (n: number) => string;
+  className?: string;
+}) {
+  const target = Number.isFinite(value) ? value : 0;
+  const [shown, setShown] = useState(() => (reducedMotion() ? target : 0));
+
+  useEffect(() => {
+    if (reducedMotion()) {
+      setShown(target);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      // A frame's time can be just before `start`; never count backwards.
+      const t = Math.min(1, Math.max(0, (now - start) / COUNT_MS));
+      setShown(t < 1 ? target * (1 - (1 - t) ** 3) : target);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+
+  // Whole numbers on the way; the final value keeps its decimals. Adding 0 turns -0 into 0.
+  const text = format(shown === target ? target : Math.round(shown) + 0);
+  return (
+    <span className={className}>
+      <span className="sr-only">{format(target)}</span>
+      <span aria-hidden>
+        {/* In a mono face the separators take a full cell; pull them in. */}
+        {text.split(/([,.])/).map((part, i) =>
+          part === ',' || part === '.' ? (
+            <span key={i} className="-mx-[0.22em]">
+              {part}
+            </span>
+          ) : (
+            part
+          )
+        )}
+      </span>
+    </span>
   );
 }

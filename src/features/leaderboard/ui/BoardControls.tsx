@@ -1,7 +1,7 @@
 /**
- * The controls over the board: the period tabs, the source pills, "Find a
- * wallet" and "Jump to me". The page owns what is picked (it lives in the
- * URL); this draws it and reports the clicks.
+ * The controls over the board: the period tabs, the source pills (points
+ * only), "Find a wallet" and "Jump to me". The page owns what is picked (it
+ * lives in the URL); this draws it and reports the clicks.
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Search, X } from 'lucide-react';
@@ -32,6 +32,7 @@ export function BoardControls({
   onPeriod,
   source,
   onSource,
+  showSources = true,
   onFind,
   find,
   findStatus,
@@ -45,6 +46,8 @@ export function BoardControls({
   /** Null is "All sources". */
   source: PointsCategory | null;
   onSource: (s: PointsCategory | null) => void;
+  /** Sources split points; a trading board has none. */
+  showSources?: boolean;
   /** Called with a full address on submit, or null when the field is cleared. */
   onFind: (wallet: string | null) => void;
   /** The wallet being searched for. */
@@ -224,27 +227,29 @@ export function BoardControls({
         </div>
       </div>
 
-      <div
-        role="group"
-        aria-label="Source"
-        className={cn('flex gap-2 md:m-0 md:flex-wrap md:overflow-visible md:p-0', SCROLL_ROW)}
-      >
-        {[null, ...SOURCES].map(s => (
-          <button
-            key={s ?? 'all'}
-            type="button"
-            aria-pressed={s === source}
-            onClick={() => onSource(s)}
-            className={cn(
-              'h-11 flex-none border px-3 text-[13px] whitespace-nowrap transition-colors duration-150 md:h-9',
-              FOCUS,
-              s === source ? ON : OFF
-            )}
-          >
-            {s === null ? 'All sources' : CATEGORY_LABELS[s]}
-          </button>
-        ))}
-      </div>
+      {showSources && (
+        <div
+          role="group"
+          aria-label="Source"
+          className={cn('flex gap-2 md:m-0 md:flex-wrap md:overflow-visible md:p-0', SCROLL_ROW)}
+        >
+          {[null, ...SOURCES].map(s => (
+            <button
+              key={s ?? 'all'}
+              type="button"
+              aria-pressed={s === source}
+              onClick={() => onSource(s)}
+              className={cn(
+                'h-11 flex-none border px-3 text-[13px] whitespace-nowrap transition-colors duration-150 md:h-9',
+                FOCUS,
+                s === source ? ON : OFF
+              )}
+            >
+              {s === null ? 'All sources' : CATEGORY_LABELS[s]}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

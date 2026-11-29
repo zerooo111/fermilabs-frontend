@@ -1,14 +1,17 @@
 /**
- * The points leaderboard: the hero and podium, the connected wallet's chase
- * card, then the board with its period tabs, source pills, pages and side
- * rail. The view lives in the URL. Rank changes, the rail and the season
- * board's "this week" column come from newer gateway fields and are left out
- * when the gateway doesn't send them.
+ * The leaderboard: the hero and podium, the connected wallet's chase card,
+ * then the board with its metric switch, period tabs, source pills, pages
+ * and side rail. It ranks by points, and by volume, trades or PnL where the
+ * gateway serves them. The view lives in the URL. Rank changes, the rail and
+ * the season board's "this week" column come from newer gateway fields and
+ * are left out when the gateway doesn't send them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
+import { points } from '@/features/points';
 import { cn } from '@/shared/lib/utils';
-import { dateUtcShort } from '../model/format';
+import type { Board } from '../api/leaderboardClient';
+import { emptyBoardTitle, heroBlurb } from '../lib/copy';
 import {
   PAGE_SIZE,
   TOP_N,
@@ -20,33 +23,74 @@ import {
   pinnedRows,
   rowDelta,
 } from '../model/board';
+import { METRICS, count, usdWhole, type MetricId } from '../model/metric';
 import { overtake, readSeenRank, writeSeenRank } from '../model/overtake';
 import { useBoardView, useFindWallet, useLeaderboard } from '../model/useLeaderboard';
 import { BoardControls } from './BoardControls';
 import { BoardTable } from './BoardTable';
 import { ChaseBarMobile, ChaseCard } from './ChaseCard';
-import { Hero } from './Hero';
+import { Hero, type HeroStat } from './Hero';
+import { MetricSwitch } from './MetricSwitch';
 import { showOvertakeToast } from './OvertakeToast';
 import { Pagination } from './Pagination';
 import { Podium } from './Podium';
 import { ShareRankDialog } from './ShareRankDialog';
 import { SideRail } from './SideRail';
+import { TradingNote } from './TradingNote';
 import './leaderboard.css';
+
+const EARN = { label: 'Earn more points', href: '/dashboard/points' };
+const TRADE = { label: 'Trade', href: '/perps' };
+const TRADERS: [string, string] = ['trader', 'traders'];
+
+/**
+ * The hero's third fact. Points: what the board's week earned (`weekLabel`
+ * names it). A trading board: everything on it added up, in trades on the
+ * trades board and in volume otherwise.
+ */
+function heroStat(board: Board | undefined, metric: MetricId, weekLabel: string): HeroStat | null {
+  if (!board) return null;
+  if (metric === 'points') {
+    const earned = board.summary?.week_points;
+    return typeof earned === 'number'
+      ? { label: weekLabel, value: `+${points(earned)}`, tone: 'gain' }
+      : null;
+  }
+  const sum = board.trading?.summary;
+  if (!sum) return null;
+  return metric === 'trades'
+    ? { label: 'Trades', value: count(sum.trades) }
+    : { label: 'Volume', value: usdWhole(sum.volume_usd) };
+}
 
 export function LeaderboardView() {
   const { publicKey } = useWallet();
   const wallet = publicKey?.toBase58();
-  const { periods, period, source, page, find, go, epochsReady } = useBoardView();
-  const { first, paged, around } = useLeaderboard(
-    { epoch: period.epoch, source, page },
-    wallet,
-    epochsReady
-  );
-  const found = useFindWallet({ epoch: period.epoch, source }, find, epochsReady);
+  const {
+    metric: metricId,
+    metrics,
+    periods,
+    period,
+    source,
+    page,
+    find,
+    go,
+    ready,
+  } = useBoardView();
+  const metric = METRICS[metricId];
+  const trading = metricId !== 'points';
+  const view = { metric: metricId, period, source };
+  const { first, paged, around } = useLeaderboard({ ...view, page }, wallet, ready);
+  const found = useFindWallet(view, find, ready);
 
   const board = first.data;
   // Kept data from the last period or source isn't this board's.
   const fresh = board && !first.isPlaceholderData ? board : undefined;
+  // Rows kept from another metric would show its numbers in this one's unit,
+  // so those wait for the new board instead of staying up while it loads.
+  const [loadedMetric, setLoadedMetric] = useState<MetricId | null>(null);
+  if (fresh && loadedMetric !== metricId) setLoadedMetric(metricId);
+  const sameMetric = loadedMetric === metricId;
   const me = wallet ? fresh?.me : null;
   const baseline = hasBaseline(fresh);
   const aroundMe = useMemo(() => neighbourRows(me, around), [me, around]);
@@ -55,14 +99,14 @@ export function LeaderboardView() {
   const myDelta = me && me.rank !== null ? rowDelta(me, baseline) : null;
 
   const rows =
-    paged.data && (!paged.isPlaceholderData || paged.data.rows.length)
+    paged.data && sameMetric && (!paged.isPlaceholderData || paged.data.rows.length)
       ? paged.data.rows
       : undefined;
   const pinned = useMemo(
     () => (wallet && rows && !paged.isPlaceholderData ? pinnedRows(rows, aroundMe, wallet) : null),
     [wallet, rows, aroundMe, paged.isPlaceholderData]
   );
-  const total = board?.total ?? 0;
+  const total = sameMetric ? (board?.total ?? 0) : 0;
   const pages = pageCount(total);
 
   // Scroll to a wallet's row once the page that holds it is drawn.
@@ -92,12 +136,12 @@ export function LeaderboardView() {
   const lastFound = useRef<string | null>(null);
   useEffect(() => {
     if (!find || !foundPosition) return;
-    const key = `${find}:${period.id}:${source}`;
+    const key = `${find}:${metricId}:${period.id}:${source}`;
     if (lastFound.current === key) return;
     lastFound.current = key;
     go({ page: pageOf(foundPosition) });
     setScrollTo(find);
-  }, [find, foundPosition, period.id, source, go]);
+  }, [find, foundPosition, metricId, period.id, source, go]);
   const findStatus = !find
     ? 'idle'
     : found.me
@@ -109,7 +153,7 @@ export function LeaderboardView() {
         : 'searching';
 
   // The overtake moment, once per board, against the rank last shown here.
-  const boardKey = `${period.id}:${source ?? 'all'}`;
+  const boardKey = `${metricId}:${period.id}:${source ?? 'all'}`;
   const myRank = me?.rank ?? null;
   const settled = !!wallet && !!fresh && fresh.me?.wallet === wallet;
   const below = aroundMe.find(r => myRank !== null && r.rank === myRank + 1)?.wallet;
@@ -132,28 +176,32 @@ export function LeaderboardView() {
   ]
     .filter(Boolean)
     .join(' · ');
-  const blurb = running
-    ? `Every wallet earning ALIEN points, ranked by points. Week ${running.epoch} closes on ${dateUtcShort(running.ends_at_ms)}.`
-    : 'Every wallet earning ALIEN points, ranked by points.';
   // The board's week: the one being viewed, or on the season board the newest with results.
   const week = fresh?.week && fresh.week.epoch >= 1 ? fresh.week : null;
   const weekIsRunning = !!week && week.epoch === running?.epoch;
   const weekLabel = week ? (weekIsRunning ? 'this week' : `week ${week.epoch}`) : null;
   const seasonBoard = period.epoch === undefined;
   const ranked = !!me && me.rank !== null;
+  const failed = paged.isError || first.isError;
 
   return (
+    // The phone's rank bar is fixed to the bottom; the padding keeps the last rows clear of it.
     <div className={cn('text-rock', ranked && 'max-md:pb-24')}>
       <Hero
+        title={metric.title}
         kicker={kicker}
         live={!!running}
         closesAtMs={running?.ends_at_ms ?? null}
-        wallets={fresh?.total}
-        weekPoints={week ? fresh?.summary?.week_points : null}
-        weekPointsLabel={week && !weekIsRunning ? `Week ${week.epoch}` : 'This week'}
-        blurb={blurb}
+        total={fresh?.total}
+        totalLabel={trading ? 'Traders' : 'Wallets'}
+        stat={heroStat(
+          trading || week ? fresh : undefined,
+          metricId,
+          week && !weekIsRunning ? `Week ${week.epoch}` : 'This week'
+        )}
+        blurb={heroBlurb(metricId, running)}
       >
-        <Podium rows={fresh?.rows} boardEpoch={fresh ? fresh.epoch : null} />
+        <Podium rows={fresh?.rows} boardEpoch={fresh ? fresh.epoch : null} metric={metric} />
       </Hero>
 
       <section className="mx-auto w-full max-w-[1280px] px-4 pt-8 md:px-8">
@@ -163,28 +211,37 @@ export function LeaderboardView() {
           chase={chasing}
           delta={myDelta}
           boardLabel={period.label}
-          earnHref="/dashboard/points"
+          action={trading ? TRADE : EARN}
+          metric={metric}
           onShare={() => setSharing(true)}
         />
       </section>
 
       <section className="mx-auto flex w-full max-w-[1280px] flex-wrap items-start gap-10 px-4 pt-10 pb-18 md:px-8">
+        {/* A column of full-width blocks: the table sizes its columns from its own width. */}
         <div className="flex min-w-0 flex-[999_1_620px] flex-col gap-5">
+          <MetricSwitch
+            metrics={metrics}
+            metric={metricId}
+            onMetric={id => go({ metric: id, find: null })}
+          />
           <BoardControls
             periods={periods.periods}
             period={period.id}
             onPeriod={id => go({ period: id, find: null })}
             source={source}
             onSource={s => go({ source: s })}
+            showSources={!trading}
             find={find}
             onFind={w => go({ find: w })}
             findStatus={findStatus}
             canJump={ranked}
             onJump={jumpToMe}
           />
+          {trading && <TradingNote metric={metricId} trading={board?.trading} />}
           <BoardTable
             rows={rows}
-            error={paged.isError || first.isError}
+            error={failed}
             fading={paged.isPlaceholderData}
             pinned={pinned}
             me={wallet}
@@ -192,25 +249,28 @@ export function LeaderboardView() {
             baseline={baseline}
             boardEpoch={paged.data ? paged.data.epoch : null}
             showSeasonWeekColumn={
-              seasonBoard && !!rows?.some(r => typeof r.week_points === 'number')
+              !trading && seasonBoard && !!rows?.some(r => typeof r.week_points === 'number')
             }
-            showSource={!source && !!rows?.some(r => r.top_source)}
+            showSource={!trading && !source && !!rows?.some(r => r.top_source)}
             leaderPoints={fresh?.rows[0]?.points}
+            metric={metric}
             rowRef={rowRef}
-            emptyTitle={
-              seasonBoard
-                ? 'No one is on this board yet.'
-                : `No one has ${period.label === 'This week' ? 'points this week' : `points for ${period.label.toLowerCase()}`} yet.`
-            }
+            emptyTitle={emptyBoardTitle(metricId, period)}
           />
-          {total > PAGE_SIZE && (
-            <Pagination page={page} pages={pages} total={total} onPage={p => go({ page: p })} />
+          {total > PAGE_SIZE && !failed && (
+            <Pagination
+              page={page}
+              pages={pages}
+              total={total}
+              unit={trading ? TRADERS : undefined}
+              onPage={p => go({ page: p })}
+            />
           )}
         </div>
         <SideRail summary={fresh?.summary} baseline={fresh?.baseline} weekLabel={weekLabel} />
       </section>
 
-      <ChaseBarMobile wallet={wallet} me={me} chase={chasing} delta={myDelta} />
+      <ChaseBarMobile wallet={wallet} me={me} chase={chasing} delta={myDelta} metric={metric} />
       {wallet && me && me.rank !== null && (
         <ShareRankDialog
           open={sharing}
@@ -220,6 +280,7 @@ export function LeaderboardView() {
           points={me.points}
           total={total}
           periodLabel={period.label}
+          metric={metric}
         />
       )}
     </div>

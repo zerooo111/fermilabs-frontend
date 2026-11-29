@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { alienSprite } from '@/features/points/model/alienSprite';
+import { METRICS } from '../model/metric';
 import {
   BEAM_CORE,
   BEAM_GLOW,
@@ -14,6 +15,7 @@ import {
   checkerCells,
   rankFontSize,
   shareIntentUrl,
+  sharePageUrl,
   shareText,
 } from './shareCard';
 
@@ -147,6 +149,25 @@ describe('cardText', () => {
     expect(text.standing).toBe('Top 25%');
     expect(text.detail).toBe('12.5 pts · Week 3');
   });
+
+  it("writes a trading board's value in its own unit", () => {
+    const card = { rank: 42, total: 1204, periodLabel: 'This week' };
+    expect(cardText({ ...card, points: 12_400, metric: METRICS.volume }).detail).toBe(
+      '$12,400 volume · This week'
+    );
+    expect(cardText({ ...card, points: 318, metric: METRICS.trades }).detail).toBe(
+      '318 trades · This week'
+    );
+    expect(
+      cardText({ ...card, points: 1, metric: METRICS.trades, periodLabel: '24h' }).detail
+    ).toBe('1 trade · 24h');
+    expect(cardText({ ...card, points: -18.5, metric: METRICS.pnl }).detail).toBe(
+      '-$18.50 PnL · This week'
+    );
+    expect(cardText({ ...card, points: 4310, metric: METRICS.points }).detail).toBe(
+      '4,310 pts · This week'
+    );
+  });
 });
 
 describe('sharing on X', () => {
@@ -163,5 +184,34 @@ describe('sharing on X', () => {
     expect(url.searchParams.get('text')).toBe(shareText(42, 4310));
     expect(url.searchParams.get('url')).toBe('https://app.fermi.trade/leaderboard');
     expect(link).not.toContain(WALLET);
+  });
+
+  it('says what a trading board ranks by, and when', () => {
+    expect(shareText(42, 12_400, METRICS.volume, 'This week')).toBe(
+      "I'm #42 by volume on the @FermiTrade leaderboard with $12,400 traded this week."
+    );
+    expect(shareText(1204, 318, METRICS.trades, 'Week 3')).toBe(
+      "I'm #1,204 by trades on the @FermiTrade leaderboard with 318 trades in week 3."
+    );
+    expect(shareText(7, 1, METRICS.trades, '24h')).toBe(
+      "I'm #7 by trades on the @FermiTrade leaderboard with 1 trade in the last 24 hours."
+    );
+    expect(shareText(3, 340.12, METRICS.pnl, 'Season 1')).toBe(
+      "I'm #3 by PnL on the @FermiTrade leaderboard with +$340.12 realised PnL in Season 1."
+    );
+    expect(shareText(42, 12_400, METRICS.volume)).toBe(
+      "I'm #42 by volume on the @FermiTrade leaderboard with $12,400 traded."
+    );
+  });
+
+  it('keeps the points post as it was, whatever the period', () => {
+    expect(shareText(42, 4310, METRICS.points, 'This week')).toBe(shareText(42, 4310));
+  });
+
+  it('links to the board that was shared', () => {
+    expect(sharePageUrl('https://app.fermi.trade')).toBe('https://app.fermi.trade/leaderboard');
+    expect(sharePageUrl('https://app.fermi.trade', METRICS.volume)).toBe(
+      'https://app.fermi.trade/leaderboard?metric=volume'
+    );
   });
 });
