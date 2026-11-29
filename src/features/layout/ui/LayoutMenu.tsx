@@ -53,7 +53,7 @@ export function LayoutMenu({ className }: { className?: string }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          'inline-flex h-8 min-w-8 items-center justify-center gap-1.5 border px-2 text-xs transition-colors outline-none',
+          'inline-flex h-8 min-w-8 items-center justify-center gap-1.5 border px-2 text-xs transition-colors outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200',
           editing
             ? 'border-amber-200/60 text-amber-200 hover:bg-amber-200/10'
             : 'border-outline text-rock/70 hover:bg-rock/5 hover:text-rock',

@@ -81,7 +81,7 @@ export function DockTab({ api }: IDockviewPanelHeaderProps) {
             api.close();
           }}
           onMouseDown={e => e.stopPropagation()}
-          className="-mr-1 inline-flex size-4 items-center justify-center text-rock/50 hover:text-rock"
+          className="-mr-1 inline-flex size-4 items-center justify-center text-rock/50 hover:text-rock focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-amber-200"
         >
           <X className="size-3" />
         </button>

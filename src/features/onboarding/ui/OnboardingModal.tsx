@@ -4,7 +4,7 @@
  */
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
-import { Dialog, DialogContent } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/ui/dialog';
 
 interface Props {
   open: boolean;
@@ -33,10 +33,12 @@ export function OnboardingModal({ open, onDeposit, onDismiss }: Props) {
       <DialogContent className="max-w-sm gap-0 p-0 overflow-hidden">
         {/* Header */}
         <div className="px-6 pt-6 pb-4 border-b border-outline text-center space-y-1">
-          <h2 className="text-lg font-semibold tracking-tight">Welcome to Fermi</h2>
-          <p className="text-sm text-rock/50">
+          <DialogTitle className="text-lg leading-7 font-semibold tracking-tight">
+            Welcome to Fermi
+          </DialogTitle>
+          <DialogDescription className="text-sm text-rock/50">
             Deposit USDC to unlock trading — it only takes a moment.
-          </p>
+          </DialogDescription>
         </div>
 
         {/* Steps */}
@@ -72,8 +74,9 @@ export function OnboardingModal({ open, onDeposit, onDismiss }: Props) {
             <ArrowRight className="size-4" />
           </Button>
           <button
+            type="button"
             onClick={onDismiss}
-            className="w-full text-xs text-rock/50 hover:text-rock transition-colors py-1"
+            className="w-full text-xs text-rock/50 hover:text-rock transition-colors py-1 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
           >
             Skip for now
           </button>
