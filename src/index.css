@@ -1,3 +1,14 @@
+/* UI SDK (@ui-sdk/react) injects the little CSS its behaviors need (keeping
+   a closed popup hidden, clearing the browser's popover chrome) in this
+   layer. Declared first so everything else in the app wins over it.
+
+   Its optional default theme, @ui-sdk/core/web.css, is deliberately not
+   imported: it styles bare `a`, `hr`, `code`, `kbd` and every
+   [data-slot="button" | "input" | "select-trigger" | "tooltip-trigger" | ...],
+   names the Radix primitives in shared/ui already carry, so it would restyle
+   the terminal. Parts are unstyled; give them the app's Tailwind classes. */
+@layer ui-sdk;
+
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@100..900&display=swap');
 
 @import 'tailwindcss';
