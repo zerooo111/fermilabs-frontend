@@ -10,6 +10,7 @@ import { NumberInput } from '@/shared/ui/number-input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { formatPrice } from '@/features/orderbook-view/lib/processOrderbook';
 import { useReplaceTriggerLegs } from '@/features/order-placement/lib/useReplaceTriggerLegs';
+import { priceTick } from '@/features/order-placement/lib/ticks';
 import type { TriggerOrder } from '@/features/trigger-orders/model/useTriggerOrders';
 import {
   legTriggerPrice,
@@ -70,6 +71,8 @@ export function PositionTriggerEditor({
       : tp > 0 && (long ? tp <= markPrice : tp >= markPrice)
         ? `Take profit must be ${long ? 'above' : 'below'} the mark price`
         : null;
+  // ArrowUp / ArrowDown move a price by one tick, Shift by ten
+  const step = priceTick(market) ?? undefined;
   const unchanged = stopLoss === current('stop_loss') && takeProfit === current('take_profit');
 
   const handleSave = async () => {
@@ -113,6 +116,7 @@ export function PositionTriggerEditor({
           value={takeProfit}
           onValueChange={values => setTakeProfit(values.value || '')}
           min={0}
+          step={step}
           decimalScale={market.quoteDecimals}
           allowNegative={false}
           unit={quoteUnit}
@@ -123,6 +127,7 @@ export function PositionTriggerEditor({
           value={stopLoss}
           onValueChange={values => setStopLoss(values.value || '')}
           min={0}
+          step={step}
           decimalScale={market.quoteDecimals}
           allowNegative={false}
           unit={quoteUnit}

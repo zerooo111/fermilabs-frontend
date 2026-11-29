@@ -25,6 +25,7 @@ import {
 } from '@/features/trigger-orders/model/useTriggerOrders';
 import { legTriggerPrice, toNative } from '@/features/trigger-orders/lib/display';
 import { PositionTriggerEditor } from './PositionTriggerEditor';
+import { priceTick } from '@/features/order-placement/lib/ticks';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PnlShareDialog, type ShareablePosition } from '@/features/pnl-share';
 
@@ -433,6 +434,7 @@ export function MyPositions() {
                               )
                             }
                             min={0}
+                            step={(legMarket && priceTick(legMarket)) || undefined}
                             decimalScale={activeCloseDraft.quoteDecimals}
                             allowNegative={false}
                             unit={activeCloseDraft.quoteUnit}

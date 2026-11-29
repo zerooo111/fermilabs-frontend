@@ -5,12 +5,20 @@
  * size (or drag the margin slider), one button. Details that matter only sometimes (slippage, TP/SL) stay folded
  * until asked for, and the summary is a short list under the button.
  */
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { NumericFormat } from 'react-number-format';
-import * as SliderPrimitive from '@radix-ui/react-slider';
-import { CaretDown, Check, CircleNotch, Warning, XCircle } from '@phosphor-icons/react';
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
+import {
+  Slider,
+  SliderControl,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+} from '@ui-sdk/react/slider';
+import { CaretDown, CircleNotch, Warning, XCircle } from '@phosphor-icons/react';
 
 import { cn } from '@/lib/utils';
+import { Checkbox } from '@/shared/ui/checkbox';
 import { TabActive, TabHover, TabStrip, useTabStripItem } from '@/shared/ui/tab-strip';
 import { calculatePerpMargin } from '@/shared/lib/margin-calculator';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
@@ -26,11 +34,21 @@ import {
   marketQuoteDecimals,
   useOrderForm,
 } from '@/features/order-placement/lib/useOrderForm';
+import {
+  priceTick,
+  sizeTick,
+  sliderStep,
+  stepFieldValue,
+} from '@/features/order-placement/lib/ticks';
 
 const FEE_RATE = '0.01%';
 const SLIPPAGE_PRESETS = ['0.1', '0.25', '0.5', '1'];
 const MARGIN_TICKS = [0, 25, 50, 75, 100];
 const MARGIN_PRESETS = [25, 50, 75, 100];
+
+// One cell of a strip is one tab stop, so its focus mark is a hairline inside the cell.
+const CELL_FOCUS =
+  'focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-amber-200';
 
 const fmt = (n: number, digits = 2) =>
   n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -57,6 +75,7 @@ function Field({
   action,
   id,
   invalid = false,
+  step,
 }: {
   label: string;
   value: string;
@@ -66,6 +85,8 @@ function Field({
   action?: React.ReactNode;
   id: string;
   invalid?: boolean;
+  /** One tick. ArrowUp / ArrowDown move the value by it, Shift by ten; without it the arrows do nothing special. */
+  step?: string | null;
 }) {
   return (
     <label
@@ -82,6 +103,13 @@ function Field({
         id={id}
         value={value}
         onValueChange={v => onChange(v.value || '')}
+        onKeyDown={event => {
+          // Stepped on the text, as integers, then handed on exactly as typed text is
+          const next = stepFieldValue(value, event, step, decimals);
+          if (next === null) return;
+          event.preventDefault();
+          onChange(next);
+        }}
         decimalScale={decimals}
         allowNegative={false}
         thousandSeparator=","
@@ -95,36 +123,6 @@ function Field({
       {unit && <span className="shrink-0 text-xs text-rock/70">{unit}</span>}
       {action}
     </label>
-  );
-}
-
-function Checkbox({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="flex items-center gap-2 text-xs text-rock/70 transition-colors hover:text-rock"
-    >
-      <span
-        className={cn(
-          'grid size-3.5 shrink-0 place-items-center border transition-colors',
-          checked ? 'border-rock bg-rock text-background' : 'border-rock/40'
-        )}
-      >
-        {checked && <Check size={10} weight="bold" />}
-      </span>
-      {children}
-    </button>
   );
 }
 
@@ -169,9 +167,12 @@ function TickSlider({
   ariaValueText?: string;
 }) {
   const at = (v: number) => (max > min ? (v - min) / (max - min) : 0);
-  // Radix keeps the 14px thumb inside the track, so its centre runs from 7px
-  // to width - 7px. Middle ticks sit on that path, end ticks flush with the
-  // track ends (inside the thumb when it rests there).
+  // The slider moves in whole steps; `value` follows the typed size and rarely is one
+  const stepped = sliderStep(value, min, max);
+  // The 14px thumb stays inside the rail: the control is padded by half a
+  // thumb, so the thumb's centre runs from 7px to width - 7px, and the rail is
+  // drawn behind at full width. Middle ticks sit on that path, end ticks flush
+  // with the rail ends (inside the thumb when it rests there).
   const tickStyle = (v: number): React.CSSProperties =>
     v <= min
       ? { left: 0 }
@@ -184,61 +185,60 @@ function TickSlider({
         <span className="text-rock/50">{label}</span>
         <span className="font-mono tabular-nums text-rock/70">{valueText}</span>
       </div>
-      <SliderPrimitive.Root
-        value={[value]}
-        onValueChange={([v]) => onChange(v)}
+      <Slider<number>
+        value={stepped}
+        onValueChange={next => onChange(next)}
         min={min}
         max={max}
         step={1}
         disabled={disabled}
-        aria-label={ariaLabel}
-        className="relative flex h-5 touch-none select-none items-center data-[disabled]:opacity-40"
+        format={ariaValueText === undefined ? undefined : () => ariaValueText}
+        className="relative flex h-5 touch-none select-none items-center data-disabled:opacity-40"
       >
-        <SliderPrimitive.Track className="relative h-0.5 grow bg-outline">
-          <SliderPrimitive.Range className="absolute h-full bg-rock" />
-        </SliderPrimitive.Track>
-        <span aria-hidden className="pointer-events-none absolute inset-0">
-          {ticks.map(t => (
-            <span
-              key={t}
-              className={cn(
-                'absolute top-1/2 -mt-[3px] size-1.5 border',
-                value >= t ? 'border-rock bg-rock' : 'border-rock/40 bg-background'
-              )}
-              style={tickStyle(t)}
+        <SliderControl className="relative flex h-5 grow items-center px-[7px]">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-outline"
+          />
+          <span aria-hidden className="pointer-events-none absolute inset-0">
+            {ticks.map(t => (
+              <span
+                key={t}
+                className={cn(
+                  'absolute top-1/2 -mt-[3px] size-1.5 border',
+                  stepped >= t ? 'border-rock bg-rock' : 'border-rock/40 bg-background'
+                )}
+                style={tickStyle(t)}
+              />
+            ))}
+          </span>
+          {/* The fill starts at the rail's edge, half a thumb before the track does */}
+          <SliderTrack className="h-0.5 grow before:absolute before:inset-y-0 before:right-full before:w-[7px] before:bg-rock">
+            <SliderIndicator className="bg-rock" />
+            {/* Focus lands on the range input inside the thumb */}
+            <SliderThumb
+              aria-label={ariaLabel}
+              className="block size-3.5 border-2 border-rock bg-background has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-rock/40"
             />
-          ))}
-        </span>
-        <SliderPrimitive.Thumb
-          aria-valuetext={ariaValueText}
-          className="block size-3.5 border-2 border-rock bg-background outline-none focus-visible:ring-2 focus-visible:ring-rock/40"
-        />
-      </SliderPrimitive.Root>
+          </SliderTrack>
+        </SliderControl>
+      </Slider>
     </div>
   );
 }
 
 /** Buy/Sell cell: hover pill plus a shared tinted fill that slides and recolours between sides. */
-function SideButton({
-  value,
-  active,
-  onSelect,
-}: {
-  value: 'Buy' | 'Sell';
-  active: boolean;
-  onSelect: (side: 'Buy' | 'Sell') => void;
-}) {
+function SideItem({ value, active }: { value: OrderSide; active: boolean }) {
   const item = useTabStripItem(value);
   const buy = value === 'Buy';
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={active}
-      onClick={() => onSelect(value)}
+    <SegmentedControlItem
+      value={value}
       className={cn(
         'relative isolate h-8 text-sm transition-colors duration-200',
-        active ? (buy ? 'text-success' : 'text-danger') : 'text-rock/50 hover:text-rock'
+        'data-unchecked:text-rock/50 data-unchecked:hover:text-rock',
+        buy ? 'data-checked:text-success' : 'data-checked:text-danger',
+        CELL_FOCUS
       )}
       {...item.bind}
     >
@@ -254,30 +254,32 @@ function SideButton({
         )}
       />
       {buy ? 'Buy / Long' : 'Sell / Short'}
-    </button>
+    </SegmentedControlItem>
   );
 }
 
-function OrderTypeTab({ value, onSelect }: { value: 'market' | 'limit'; onSelect: () => void }) {
+function OrderTypeItem({ value }: { value: OrderType }) {
   const item = useTabStripItem(value);
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={item.isActive}
-      onClick={onSelect}
+    <SegmentedControlItem
+      value={value}
       className={cn(
         'relative isolate -mb-px flex h-8 items-center px-3 text-xs tracking-[0.01em] capitalize transition-colors first:pl-0',
-        item.isActive ? 'text-rock' : 'text-rock/50 hover:text-rock'
+        'data-checked:text-rock data-unchecked:text-rock/50 data-unchecked:hover:text-rock',
+        CELL_FOCUS
       )}
       {...item.bind}
     >
       <TabHover show={item.isHovered} stripId={item.stripId} />
       <TabActive show={item.isActive} stripId={item.stripId} />
       {value}
-    </button>
+    </SegmentedControlItem>
   );
 }
+
+const SIDES = ['Buy', 'Sell'] as const satisfies readonly OrderSide[];
+const ORDER_TYPES = ['market', 'limit'] as const;
+type OrderType = (typeof ORDER_TYPES)[number];
 
 /** `fluid`: let the parent (a dock pane) own the width instead of the fixed desktop column. */
 export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
@@ -290,6 +292,16 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
   const quoteDecimals = marketQuoteDecimals(market);
   const base = market?.baseTokenName ?? '';
   const quote = market?.quoteTokenName ?? '';
+  // Arrow-key steps for the fields: one price tick, one lot. Null (no stepping) if the market does not say
+  const lotSizes = {
+    baseDecimals,
+    quoteDecimals,
+    baseLotSize: market?.base_lot_size,
+    quoteLotSize: market?.quote_lot_size,
+  };
+  const priceStep = priceTick(lotSizes);
+  const sizeStep = sizeTick(lotSizes);
+  const sltpId = useId();
 
   // Market orders price at mark; limit orders at the typed price. The backend
   // charges margin at the market max leverage, so the margin slider is the
@@ -389,33 +401,39 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
       )}
     >
       {/* Side */}
-      <TabStrip
-        id="ticket-side"
-        role="radiogroup"
+      {/* One tab stop each for side and order type; the arrow keys move and choose */}
+      <SegmentedControl<OrderSide>
+        value={side}
+        onValueChange={next => {
+          if (next !== null) setSide(next);
+        }}
         aria-label="Side"
+        render={<TabStrip id="ticket-side" />}
         className="grid grid-cols-2 border border-outline"
       >
-        {(['Buy', 'Sell'] as const).map(s => (
-          <SideButton key={s} value={s} active={side === s} onSelect={setSide} />
+        {SIDES.map(s => (
+          <SideItem key={s} value={s} active={side === s} />
         ))}
-      </TabStrip>
+      </SegmentedControl>
 
       {/* Order type, margin mode */}
       {/* Sits 8px under the side toggle (-mt-2 off the 16px section gap), as one
           group with it. Tab labels sit 8px above the underline; the badge
           centres on the labels (8px clear + 12px half-height = 20px) */}
       <div className="-mt-2 flex items-end justify-between border-b border-outline/60">
-        <TabStrip
-          id="ticket-order-type"
-          role="tablist"
+        <SegmentedControl<string>
+          value={f.formState.orderType}
+          onValueChange={next => {
+            if (next !== null) f.handleInputChange('orderType', next);
+          }}
           aria-label="Order type"
-          active={f.formState.orderType}
+          render={<TabStrip id="ticket-order-type" active={f.formState.orderType} />}
           className="flex"
         >
-          {(['market', 'limit'] as const).map(t => (
-            <OrderTypeTab key={t} value={t} onSelect={() => f.handleInputChange('orderType', t)} />
+          {ORDER_TYPES.map(t => (
+            <OrderTypeItem key={t} value={t} />
           ))}
-        </TabStrip>
+        </SegmentedControl>
         {/* Margin mode is set-and-forget, so it lives behind the badge. Leverage
             is shown, not chosen: it follows from the margin committed */}
         <Popover>
@@ -430,30 +448,29 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
           <PopoverContent align="end" className="flex w-64 flex-col gap-3 p-3">
             <div className="flex flex-col gap-1.5">
               <span className="text-xs text-rock/50">Margin mode</span>
-              <div
-                role="radiogroup"
+              <SegmentedControl
+                value="cross"
                 aria-label="Margin mode"
                 className="grid grid-cols-2 bg-card p-0.5"
               >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked
-                  className="h-7 bg-rock/10 text-xs text-rock"
+                <SegmentedControlItem
+                  value="cross"
+                  className={cn(
+                    'h-7 text-xs data-checked:bg-rock/10 data-checked:text-rock',
+                    CELL_FOCUS
+                  )}
                 >
                   Cross
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={false}
+                </SegmentedControlItem>
+                <SegmentedControlItem
+                  value="isolated"
                   disabled
                   className="flex h-7 items-center justify-center gap-1.5 text-xs text-rock/40"
                 >
                   Isolated
                   <span className="border border-outline px-1 text-[10px] leading-4">Soon</span>
-                </button>
-              </div>
+                </SegmentedControlItem>
+              </SegmentedControl>
             </div>
             <p className="text-[11px] text-rock/50">
               Leverage follows the margin you commit: using all of it is{' '}
@@ -478,6 +495,7 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
               onChange={price => f.setFormState(prev => ({ ...prev, price }))}
               unit={quote}
               decimals={quoteDecimals}
+              step={priceStep}
               action={
                 f.markPrice !== null && (
                   <button
@@ -503,6 +521,7 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
             onChange={size => f.setFormState(prev => ({ ...prev, size }))}
             unit={base}
             decimals={baseDecimals}
+            step={sizeStep}
             invalid={rejects.length > 0}
           />
         </div>
@@ -527,6 +546,7 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
             onChange={setPercent}
             disabled={maxSize <= 0}
             ariaLabel="Margin as a share of available collateral"
+            ariaValueText={`${Math.round(percent)}%`}
           />
           <div className="grid grid-cols-4 gap-1">
             {MARGIN_PRESETS.map(p => (
@@ -552,12 +572,13 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
       {/* Options */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <Checkbox
-            checked={f.formState.reduceOnly}
-            onChange={reduceOnly => f.setFormState(prev => ({ ...prev, reduceOnly }))}
-          >
+          <label className="flex items-center gap-2 text-xs text-rock/70 transition-colors hover:text-rock">
+            <Checkbox
+              checked={f.formState.reduceOnly}
+              onCheckedChange={reduceOnly => f.setFormState(prev => ({ ...prev, reduceOnly }))}
+            />
             Reduce only
-          </Checkbox>
+          </label>
           {f.isMarketOrder ? (
             <Popover>
               <PopoverTrigger className="text-xs text-rock/50 hover:text-rock">
@@ -570,41 +591,53 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
                 <p className="mb-2 text-xs text-rock/50">
                   Cancel the order if it would fill further than this from the mark price.
                 </p>
-                <div className="grid grid-cols-4">
+                <SegmentedControl<string>
+                  value={f.formState.slippage}
+                  onValueChange={slippage => {
+                    if (slippage !== null) f.setFormState(prev => ({ ...prev, slippage }));
+                  }}
+                  aria-label="Max slippage"
+                  className="grid grid-cols-4"
+                >
                   {SLIPPAGE_PRESETS.map(p => (
-                    <button
+                    <SegmentedControlItem
                       key={p}
-                      type="button"
-                      onClick={() => f.setFormState(prev => ({ ...prev, slippage: p }))}
+                      value={p}
                       className={cn(
                         '-ml-px h-7 border text-xs first:ml-0',
-                        f.formState.slippage === p
-                          ? 'relative border-rock bg-rock text-background'
-                          : 'border-outline text-rock/70 hover:bg-rock/10'
+                        'data-checked:relative data-checked:border-rock data-checked:bg-rock data-checked:text-background',
+                        'data-unchecked:border-outline data-unchecked:text-rock/70 data-unchecked:hover:bg-rock/10',
+                        'focus-visible:relative focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200'
                       )}
                     >
                       {p}%
-                    </button>
+                    </SegmentedControlItem>
                   ))}
-                </div>
+                </SegmentedControl>
               </PopoverContent>
             </Popover>
           ) : null}
         </div>
         {/* SL/TP are trigger legs; a reduce-only order has nothing to protect */}
         {sltpAvailable && !f.formState.reduceOnly && (
-          <Checkbox checked={f.enableSLTP} onChange={toggleSLTP}>
+          // The tooltip renders next to its trigger, so the label is the
+          // trigger and sits beside the checkbox it names, not around it
+          <div className="flex items-center gap-2 self-start text-xs text-rock/70 transition-colors hover:text-rock">
+            <Checkbox id={sltpId} checked={f.enableSLTP} onCheckedChange={toggleSLTP} />
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="cursor-help underline decoration-rock/25 decoration-dotted underline-offset-2">
+                <label
+                  htmlFor={sltpId}
+                  className="cursor-help underline decoration-rock/25 decoration-dotted underline-offset-2"
+                >
                   Take profit / stop loss
-                </span>
+                </label>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs">
                 <TriggerFacts walletSigns={!oneClickOn} />
               </TooltipContent>
             </Tooltip>
-          </Checkbox>
+          </div>
         )}
         {sltpAvailable && !f.formState.reduceOnly && f.enableSLTP && (
           <div className="flex flex-col gap-1.5">
@@ -615,6 +648,7 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
                 value={f.formState.takeProfit}
                 onChange={v => f.handleInputChange('takeProfit', v)}
                 decimals={quoteDecimals}
+                step={priceStep}
                 invalid={sltpProblem?.field === 'takeProfit'}
               />
               <Field
@@ -623,6 +657,7 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
                 value={f.formState.stopLoss}
                 onChange={v => f.handleInputChange('stopLoss', v)}
                 decimals={quoteDecimals}
+                step={priceStep}
                 invalid={sltpProblem?.field === 'stopLoss'}
               />
             </div>
