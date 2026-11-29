@@ -3,17 +3,59 @@ import { NumericFormat, NumericFormatProps } from 'react-number-format';
 import { Input } from '../input';
 import { Label } from '../label';
 import { cn } from '@/lib/utils';
+import { stepDecimal } from './step';
 
-export interface NumberInputProps extends Omit<NumericFormatProps, 'customInput'> {
+export interface NumberInputProps extends Omit<NumericFormatProps, 'customInput' | 'step'> {
   name?: string;
   label?: string;
   unit?: string;
   error?: string;
   className?: string;
+  /**
+   * Turns on ArrowUp / ArrowDown stepping by this much (a tick, a lot size);
+   * Shift steps ten at a time. The arithmetic is done on the field's text as
+   * integers, so no digit is lost to a float, and the new text goes through
+   * the same change path as typing: `onValueChange` and `onChange` both run.
+   * Without `step` the arrows do what they do in any text field.
+   */
+  step?: number | string;
 }
 
+const setNativeValue = Object.getOwnPropertyDescriptor(
+  typeof HTMLInputElement === 'undefined' ? {} : HTMLInputElement.prototype,
+  'value'
+)?.set;
+
 const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
-  ({ label, unit, error, className, name, ...props }, ref) => {
+  ({ label, unit, error, className, name, step, onKeyDown, ...props }, ref) => {
+    const { decimalScale, allowNegative = false, thousandSeparator = ',' } = props;
+
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+      onKeyDown?.(event);
+      if (event.defaultPrevented || step === undefined) return;
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const input = event.currentTarget;
+      if (input.disabled || input.readOnly || !setNativeValue) return;
+
+      const separator = thousandSeparator === true ? ',' : thousandSeparator;
+      const plain = separator ? input.value.split(separator).join('') : input.value;
+      const next = stepDecimal(plain, {
+        step,
+        direction: event.key === 'ArrowUp' ? 1 : -1,
+        multiplier: event.shiftKey ? 10 : 1,
+        decimalScale,
+        allowNegative,
+      });
+      if (next === null) return;
+
+      // Keep the caret from jumping to the start or end, then hand the new
+      // text to the field as if it had been typed.
+      event.preventDefault();
+      setNativeValue.call(input, next);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
     return (
       <div className={cn('relative', className)}>
         {label && (
@@ -30,6 +72,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           thousandSeparator=","
           allowNegative={false}
           {...props}
+          onKeyDown={handleKeyDown}
           getInputRef={ref}
         />
         {unit && (
