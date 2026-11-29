@@ -1,7 +1,7 @@
 import { RefObject, useEffect } from 'react';
 
 export function useResizeObserver(
-  ref: RefObject<HTMLElement>,
+  ref: RefObject<HTMLElement | null>,
   callback: (entry: ResizeObserverEntry) => void
 ) {
   useEffect(() => {
