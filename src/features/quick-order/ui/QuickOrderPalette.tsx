@@ -30,6 +30,7 @@ import {
   quickOrderRecentBasesAtom,
   quickOrderStageAtom,
 } from '../model/atoms';
+import { isTextEntry } from '../model/keys';
 import { useQuickOrderMarkets } from '../model/useQuickOrderMarkets';
 import { QuickTicket } from './QuickTicket';
 
@@ -41,18 +42,6 @@ function Kbd({ children }: { children: React.ReactNode }) {
     <kbd className="border border-outline px-1.5 font-mono text-[10px] leading-4 text-rock/70">
       {children}
     </kbd>
-  );
-}
-
-/** True when keystrokes belong to whatever the user is typing in. */
-function isTyping(): boolean {
-  const el = document.activeElement as HTMLElement | null;
-  if (!el) return false;
-  return (
-    el.tagName === 'INPUT' ||
-    el.tagName === 'TEXTAREA' ||
-    el.tagName === 'SELECT' ||
-    el.isContentEditable
   );
 }
 
@@ -73,7 +62,7 @@ export function QuickOrderPalette() {
   // user is typing somewhere else. Closing belongs to the palette, so it runs
   // from the command line itself. (The quick ticket registers its own.)
   useShortcut(QUICK_ORDER_SHORTCUT, () => setStage('palette'), {
-    when: () => stage === 'closed' && !isTyping(),
+    when: () => stage === 'closed' && !isTextEntry(document.activeElement as HTMLElement | null),
     description: 'Quick multi-order',
   });
   useShortcut(QUICK_ORDER_SHORTCUT, () => setStage('closed'), {

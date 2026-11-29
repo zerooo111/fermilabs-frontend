@@ -25,6 +25,7 @@ import {
   quickOrderSlippageBpsAtom,
   quickOrderStageAtom,
 } from '../model/atoms';
+import { isDeliberateEnter } from '../model/keys';
 import { useBasketPlan } from '../model/useBasketPlan';
 import type { QuickOrderMarketInfo } from '../model/useQuickOrderMarkets';
 import { useSubmitBasket } from '../lib/useSubmitBasket';
@@ -63,6 +64,7 @@ export function QuickTicket({ markets }: { markets: QuickOrderMarketInfo[] }) {
   // Mounted only while reviewing, so every open starts from the first row and
   // the saved slippage; the field owns its text from then on.
   const open = stage === 'ticket';
+  const [openedAt] = useState(() => performance.now());
 
   // ⌘K closes the ticket as it closes the palette, but not a basket in flight.
   useShortcut(QUICK_ORDER_SHORTCUT, () => setStage('closed'), {
@@ -95,6 +97,12 @@ export function QuickTicket({ markets }: { markets: QuickOrderMarketInfo[] }) {
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const tag = (e.target as HTMLElement).tagName;
+    if (e.key === 'Enter' && !isDeliberateEnter(e, performance.now() - openedAt)) {
+      // Focus opens on Send, and the Enter that opened the ticket may still be
+      // held or doubled. Swallowed here, it never reaches a button either.
+      e.preventDefault();
+      return;
+    }
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && tag !== 'INPUT') {
       e.preventDefault();
       focusRow(activeRow + (e.key === 'ArrowDown' ? 1 : -1));
@@ -116,7 +124,7 @@ export function QuickTicket({ markets }: { markets: QuickOrderMarketInfo[] }) {
       }}
     >
       <DialogBackdrop className={popupBackdrop} />
-      {/* Fully keyboard-driven: focus opens on Send, so Enter submits at once */}
+      {/* Fully keyboard-driven: focus opens on Send, so a fresh Enter submits */}
       <DialogContent
         ref={contentRef}
         initialFocus={() => submitRef.current}
