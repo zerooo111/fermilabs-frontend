@@ -9,9 +9,17 @@ import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { usePointsEpochs, useNow, type PointsCategory } from '@/features/points';
-import { fetchBoard, type BoardParams } from '../api/leaderboardClient';
+import { fetchBoard, type Board } from '../api/leaderboardClient';
+import { fetchTradingBoard } from '../api/tradingClient';
+import { availableMetrics, pickMetric, tradingToBoard, type MetricId } from './metric';
 import { PAGE_SIZE, SOURCES, neighbourWindow } from './board';
-import { buildPeriods, pickPeriod, type PeriodId } from './periods';
+import {
+  buildPeriods,
+  buildTradingPeriods,
+  pickPeriod,
+  type Period,
+  type PeriodId,
+} from './periods';
 
 const STALE_MS = 60_000;
 
@@ -23,10 +31,32 @@ function retry(failures: number, err: unknown): boolean {
   return failures < 1;
 }
 
-function useBoard(params: BoardParams, enabled = true) {
+/** One read of any board: which metric, which window, which rows. */
+interface BoardQuery {
+  metric: MetricId;
+  period: Pick<Period, 'id' | 'epoch'>;
+  /** Points only. */
+  category?: PointsCategory;
+  wallet?: string;
+  limit: number;
+  offset: number;
+}
+
+async function readBoard(q: BoardQuery, signal?: AbortSignal): Promise<Board> {
+  const { metric, period, category, wallet, limit, offset } = q;
+  if (metric === 'points') {
+    return fetchBoard({ epoch: period.epoch, category, wallet, limit, offset }, signal);
+  }
+  const window = period.epoch === undefined ? (period.id === '24h' ? '24h' : 'season') : undefined;
+  return tradingToBoard(
+    await fetchTradingBoard({ metric, epoch: period.epoch, window, wallet, limit, offset }, signal)
+  );
+}
+
+function useBoard(params: BoardQuery, enabled = true) {
   return useQuery({
     queryKey: ['points', 'board', params],
-    queryFn: ({ signal }) => fetchBoard(params, signal),
+    queryFn: ({ signal }) => readBoard(params, signal),
     staleTime: STALE_MS,
     placeholderData: keepPreviousData,
     enabled,
@@ -34,7 +64,23 @@ function useBoard(params: BoardParams, enabled = true) {
   });
 }
 
+/**
+ * Which trading metrics the gateway serves. One small read, kept for the
+ * session; a 404 from an older gateway means none.
+ */
+function useTradingCapabilities() {
+  return useQuery({
+    queryKey: ['points', 'trading-capabilities'],
+    queryFn: async ({ signal }) =>
+      (await fetchTradingBoard({ metric: 'volume', window: '24h', limit: 1, offset: 0 }, signal))
+        .capabilities,
+    staleTime: 10 * 60_000,
+    retry,
+  });
+}
+
 export interface BoardView {
+  metric: MetricId;
   period: PeriodId;
   source: PointsCategory | null;
   page: number;
@@ -48,10 +94,23 @@ export function useBoardView() {
   const epochs = usePointsEpochs();
   // The tabs only change when a week starts or ends; a minute is fine.
   const now = useNow(60_000);
-  const periods = useMemo(() => buildPeriods(epochs.data ?? [], now), [epochs.data, now]);
+  const capabilities = useTradingCapabilities();
+  const metrics = useMemo(() => availableMetrics(capabilities.data), [capabilities.data]);
+  // Until the gateway has answered, a linked trading metric waits rather than falling back.
+  const wanted = params.get('metric');
+  const metricsReady = !wanted || wanted === 'points' || !capabilities.isPending;
+  const metric = pickMetric(metrics, wanted);
+  const periods = useMemo(
+    () =>
+      metric === 'points'
+        ? buildPeriods(epochs.data ?? [], now)
+        : buildTradingPeriods(epochs.data ?? [], now),
+    [metric, epochs.data, now]
+  );
   const period = pickPeriod(periods, params.get('period'));
   const rawSource = params.get('source');
-  const source = SOURCES.find(s => s === rawSource) ?? null;
+  // Sources split points; the trading boards have none.
+  const source = metric === 'points' ? (SOURCES.find(s => s === rawSource) ?? null) : null;
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
   const find = params.get('find');
 
@@ -61,12 +120,20 @@ export function useBoardView() {
         prev => {
           const p = new URLSearchParams(prev);
           const set = (k: string, v: string | null | undefined) => (v ? p.set(k, v) : p.delete(k));
-          if ('period' in next)
-            set('period', next.period === periods.defaultId ? null : next.period);
-          if ('source' in next) set('source', next.source);
+          if ('metric' in next) {
+            set('metric', next.metric === 'points' ? null : next.metric);
+            // Each metric has its own tabs and default, and only points has sources.
+            p.delete('period');
+            p.delete('source');
+          } else {
+            if ('period' in next)
+              set('period', next.period === periods.defaultId ? null : next.period);
+            if ('source' in next) set('source', next.source);
+          }
           if ('find' in next) set('find', next.find);
-          // A new period or source starts from the first page.
-          const pageNext = next.page ?? ('period' in next || 'source' in next ? 1 : undefined);
+          // A new metric, period or source starts from the first page.
+          const pageNext =
+            next.page ?? ('metric' in next || 'period' in next || 'source' in next ? 1 : undefined);
           if (pageNext !== undefined) set('page', pageNext > 1 ? String(pageNext) : null);
           return p;
         },
@@ -76,16 +143,30 @@ export function useBoardView() {
     [setParams, periods.defaultId]
   );
 
-  return { periods, period, source, page, find, go, epochsReady: !epochs.isPending };
+  return {
+    metric,
+    metrics,
+    periods,
+    period,
+    source,
+    page,
+    find,
+    go,
+    ready: !epochs.isPending && metricsReady,
+  };
 }
 
 /** Every read behind one view of the board, for the wallet `me`. */
 export function useLeaderboard(
-  view: { epoch: number | undefined; source: PointsCategory | null; page: number },
+  view: { metric: MetricId; period: Period; source: PointsCategory | null; page: number },
   me: string | undefined,
   enabled: boolean
 ) {
-  const scope = { epoch: view.epoch, category: view.source ?? undefined };
+  const scope = {
+    metric: view.metric,
+    period: { id: view.period.id, epoch: view.period.epoch },
+    category: view.source ?? undefined,
+  };
   const first = useBoard({ ...scope, wallet: me, limit: PAGE_SIZE, offset: 0 }, enabled);
   const paged = useBoard(
     { ...scope, wallet: me, limit: PAGE_SIZE, offset: (view.page - 1) * PAGE_SIZE },
@@ -105,13 +186,14 @@ export function useLeaderboard(
 
 /** Where a searched wallet sits on the board. */
 export function useFindWallet(
-  scope: { epoch: number | undefined; source: PointsCategory | null },
+  scope: { metric: MetricId; period: Period; source: PointsCategory | null },
   wallet: string | null,
   enabled: boolean
 ) {
   const q = useBoard(
     {
-      epoch: scope.epoch,
+      metric: scope.metric,
+      period: { id: scope.period.id, epoch: scope.period.epoch },
       category: scope.source ?? undefined,
       wallet: wallet ?? undefined,
       limit: 1,

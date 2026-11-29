@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPeriods, pickPeriod, type EpochLike } from './periods';
+import { buildPeriods, buildTradingPeriods, pickPeriod, type EpochLike } from './periods';
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 10, 1);
@@ -65,5 +65,25 @@ describe('pickPeriod', () => {
   it('falls back to the default', () => {
     expect(pickPeriod(p, null).id).toBe('w2');
     expect(pickPeriod(p, 'w9').id).toBe('w2');
+  });
+});
+
+describe('buildTradingPeriods', () => {
+  it('shows the running week whatever its points status, then 24h', () => {
+    const epochs = [pre, week(1, 'final'), week(2, 'provisional'), week(3, 'computing')];
+    const p = buildTradingPeriods(epochs, T0 + 20 * DAY);
+    expect(p.periods.map(x => x.label)).toEqual([
+      'Season 1',
+      'This week',
+      'Week 2',
+      'Week 1',
+      '24h',
+    ]);
+    expect(p.defaultId).toBe('w3');
+  });
+  it('has the season and 24h before the first week', () => {
+    const p = buildTradingPeriods([pre], T0 - DAY);
+    expect(p.periods.map(x => x.id)).toEqual(['season', '24h']);
+    expect(p.defaultId).toBe('season');
   });
 });

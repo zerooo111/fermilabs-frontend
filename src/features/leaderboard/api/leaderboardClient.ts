@@ -24,6 +24,11 @@ export interface BoardRow {
   week_points?: number | null;
   /** The category behind most of `points`. */
   top_source?: PointsCategory | null;
+  /** Trading boards only: the wallet's taker volume and trade count in the window. */
+  volume_usd?: number;
+  trades?: number;
+  /** Trading boards only: `wallet` is a trading account whose owner isn't known. */
+  account_only?: boolean;
 }
 
 export interface BoardMe {
@@ -85,6 +90,18 @@ export interface Board {
   baseline?: Baseline | null;
   baseline_epoch?: number | null;
   summary?: BoardSummary;
+  /** Set on a trading board (volume, trades, PnL); see `tradingToBoard`. */
+  trading?: {
+    sides: 'taker' | 'both';
+    summary: { volume_usd: number; trades: number; wallets: number };
+    excluded: { account: string; reason: string }[];
+    window: {
+      kind: 'season' | 'epoch' | '24h';
+      epoch: number | null;
+      starts_at_ms: number;
+      ends_at_ms: number;
+    };
+  };
 }
 
 export interface BoardParams {
