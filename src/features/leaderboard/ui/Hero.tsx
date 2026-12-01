@@ -58,7 +58,6 @@ export interface HeroStat {
 }
 
 export function Hero({
-  title = 'Points',
   kicker,
   live,
   closesAtMs,
@@ -68,8 +67,6 @@ export function Hero({
   blurb,
   children,
 }: {
-  /** The headline's first word: "Points leaderboard", "Volume leaderboard". */
-  title?: string;
   /** "Season 1 · Week 4". */
   kicker: string;
   /** The week is running: the kicker gets a blinking square. */
@@ -109,8 +106,7 @@ export function Hero({
             </span>
           </p>
           <h1 className="font-serif text-[46px] leading-none font-normal tracking-[-0.02em] md:text-[64px] min-[1136px]:text-[clamp(64px,5.3vw,76px)] min-[1136px]:leading-[0.98]">
-            {title} <br className="hidden min-[1136px]:block" />
-            leaderboard
+            Leaderboard
           </h1>
           <p className="font-serif text-[22px] leading-[1.4] text-amber-200 italic md:text-[30px]">
             See where you rank.

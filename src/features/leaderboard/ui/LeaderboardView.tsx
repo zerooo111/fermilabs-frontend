@@ -188,7 +188,6 @@ export function LeaderboardView() {
     // The phone's rank bar is fixed to the bottom; the padding keeps the last rows clear of it.
     <div className={cn('text-rock', ranked && 'max-md:pb-24')}>
       <Hero
-        title={metric.title}
         kicker={kicker}
         live={!!running}
         closesAtMs={running?.ends_at_ms ?? null}

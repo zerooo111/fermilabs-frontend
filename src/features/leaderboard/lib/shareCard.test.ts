@@ -172,9 +172,7 @@ describe('cardText', () => {
 
 describe('sharing on X', () => {
   it('says the rank and points', () => {
-    expect(shareText(42, 4310)).toBe(
-      "I'm #42 on the @FermiTrade points leaderboard with 4,310 points."
-    );
+    expect(shareText(42, 4310)).toBe("I'm #42 on the @FermiTrade leaderboard with 4,310 points.");
   });
 
   it('builds the post link with the text and the page link encoded', () => {

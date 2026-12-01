@@ -158,7 +158,7 @@ export function shareText(
 ): string {
   const place = `I'm #${rank.toLocaleString('en-US')}`;
   if (metric.id === 'points') {
-    return `${place} on the @FermiTrade points leaderboard with ${points(value)} points.`;
+    return `${place} on the @FermiTrade leaderboard with ${points(value)} points.`;
   }
   const what =
     metric.id === 'volume'

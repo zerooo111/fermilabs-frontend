@@ -39,8 +39,6 @@ export interface Metric {
   amount: (n: number) => string;
   /** What is still missing to pass someone: `318 pts`, `$12,400 more volume`. */
   gap: (n: number) => string;
-  /** The headline's first word: "Points leaderboard". */
-  title: string;
   /** Gains are green and losses red. */
   signed: boolean;
   /** The other number shown beside the ranked one. */
@@ -56,7 +54,6 @@ export const METRICS: Record<MetricId, Metric> = {
     format: points,
     amount: n => `${points(n)} pts`,
     gap: n => `${points(n)} pts`,
-    title: 'Points',
     signed: false,
     secondary: null,
   },
@@ -66,7 +63,6 @@ export const METRICS: Record<MetricId, Metric> = {
     format: usdWhole,
     amount: n => `${usdWhole(n)} volume`,
     gap: n => `${usdWhole(Math.ceil(n))} more volume`,
-    title: 'Volume',
     signed: false,
     secondary: 'trades',
   },
@@ -76,7 +72,6 @@ export const METRICS: Record<MetricId, Metric> = {
     format: count,
     amount: n => `${count(n)} ${plural(n, 'trade', 'trades')}`,
     gap: n => `${count(n)} more ${plural(n, 'trade', 'trades')}`,
-    title: 'Trades',
     signed: false,
     secondary: 'volume',
   },
@@ -86,7 +81,6 @@ export const METRICS: Record<MetricId, Metric> = {
     format: usdSigned,
     amount: n => `${usdSigned(n)} PnL`,
     gap: n => `${USD0.format(Math.ceil(n))} more PnL`,
-    title: 'PnL',
     signed: true,
     secondary: 'volume',
   },
