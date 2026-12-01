@@ -3,7 +3,7 @@
  * than it last saw: who it passed (or how many places it climbed) and the old
  * and new rank. Reaching the top 10 gets its own wording.
  */
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { shortAddress } from '@/features/points';
 import type { Overtake } from '../model/overtake';
 import { TintedAlien } from './Podium';
@@ -21,15 +21,9 @@ export function showOvertakeToast({
   passed?: string;
 }) {
   const places = overtake.from - overtake.to;
-  // On a phone the bottom of the screen holds the rank bar, so the toast goes up top.
-  const phone = window.matchMedia('(max-width: 767px)').matches;
-
   toast.custom(
     () => (
-      <div
-        role="status"
-        className="relative flex w-[22rem] max-w-[calc(100vw-2rem)] items-center gap-4 border border-rock/28 bg-surface py-4 pr-[18px] pl-[34px] font-sans text-rock shadow-2xl shadow-black/60"
-      >
+      <div className="relative flex w-[22rem] max-w-[calc(100vw-2rem)] items-center gap-4 border border-rock/28 bg-surface py-4 pr-[18px] pl-[34px] font-sans text-rock shadow-2xl shadow-black/60">
         <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-success" />
         <span aria-hidden className="lb-d75 absolute inset-y-0 left-1.5 w-1.5 text-success" />
         <span aria-hidden className="lb-d50 absolute inset-y-0 left-3 w-1.5 text-success" />
@@ -64,12 +58,6 @@ export function showOvertakeToast({
         </div>
       </div>
     ),
-    {
-      id: 'leaderboard-overtake',
-      duration: 8000,
-      position: phone ? 'top-center' : undefined,
-      unstyled: true,
-      style: { padding: 0, background: 'transparent', border: 'none' },
-    }
+    { id: 'leaderboard-overtake', duration: 8000 }
   );
 }
