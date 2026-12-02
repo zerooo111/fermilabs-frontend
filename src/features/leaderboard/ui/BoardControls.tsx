@@ -1,9 +1,10 @@
 /**
- * The controls over the board: the period tabs, the source pills (points
- * only), "Find a wallet" and "Jump to me". The page owns what is picked (it
+ * The header of the board's card: what it ranks by (`lead`), the period
+ * tabs, "Find a wallet" and "Jump to me" on one row, then the source pills
+ * (points only) on a row of their own. The page owns what is picked (it
  * lives in the URL); this draws it and reports the clicks.
  */
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import {
@@ -14,11 +15,13 @@ import {
 } from '@/features/points';
 import { SOURCES } from '../model/board';
 import type { Period, PeriodId } from '../model/periods';
+import { TAB, TAB_OFF, TAB_ON } from './tabs';
 
 const FOCUS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200';
 const ON = 'border-amber-200 bg-amber-200 text-dark-forest';
 const OFF = 'border-rock/20 text-rock/75 hover:border-rock/40 hover:text-rock';
+
 // A row that scrolls sideways without a scrollbar. The padding (pulled back
 // by the margin) leaves room for the focus ring, which the scroll box would
 // otherwise cut off. The page sets `scrollbar-width` on everything, so these
@@ -27,6 +30,7 @@ const SCROLL_ROW =
   '-m-1.5 overflow-x-auto p-1.5 [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden!';
 
 export function BoardControls({
+  lead,
   periods,
   period,
   onPeriod,
@@ -39,6 +43,8 @@ export function BoardControls({
   canJump,
   onJump,
 }: {
+  /** Drawn first on the header row: the "rank by" tabs. */
+  lead?: ReactNode;
   /** Season first, then weeks newest first. */
   periods: Period[];
   period: PeriodId;
@@ -113,14 +119,16 @@ export function BoardControls({
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="border-b border-outline">
+      <div className="px-3 py-2.5 md:px-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+          {lead}
+          {lead && <span aria-hidden className="hidden h-5 w-px bg-outline md:block" />}
           <div
             ref={tabs}
             role="group"
             aria-label="Period"
-            className={cn('relative flex max-w-[calc(100%+0.75rem)] min-w-0', SCROLL_ROW)}
+            className={cn('relative flex max-w-[calc(100%+0.75rem)] min-w-0 gap-1', SCROLL_ROW)}
           >
             {periods.map(p => {
               const on = p.id === period;
@@ -130,11 +138,7 @@ export function BoardControls({
                   type="button"
                   aria-pressed={on}
                   onClick={() => onPeriod(p.id)}
-                  className={cn(
-                    'relative -ml-px h-11 flex-none border px-4 text-sm whitespace-nowrap transition-colors duration-150 first:ml-0 focus-visible:z-20',
-                    FOCUS,
-                    on ? cn(ON, 'z-10') : cn(OFF, 'hover:z-[5]')
-                  )}
+                  className={cn(TAB, on ? TAB_ON : TAB_OFF)}
                 >
                   {p.label}
                 </button>
@@ -142,12 +146,12 @@ export function BoardControls({
             })}
           </div>
 
-          <div className="flex w-full gap-2 md:w-auto">
+          <div className="flex w-full gap-2 md:ml-auto md:w-auto">
             <form
               onSubmit={submit}
               noValidate
               className={cn(
-                'flex h-11 min-w-0 flex-1 items-center gap-2 border pl-3 text-rock/60 transition-colors duration-150 md:flex-none',
+                'flex h-11 min-w-0 flex-1 items-center gap-2 border pl-3 md:h-9 text-rock/60 transition-colors duration-150 md:flex-none',
                 !value && 'pr-3',
                 invalid
                   ? 'border-danger'
@@ -193,7 +197,7 @@ export function BoardControls({
                     input.current?.focus();
                   }}
                   className={cn(
-                    'flex size-11 flex-none items-center justify-center text-rock/60 transition-colors duration-150 hover:text-rock focus-visible:-outline-offset-4!',
+                    'flex size-11 flex-none items-center md:size-9 justify-center text-rock/60 transition-colors duration-150 hover:text-rock focus-visible:-outline-offset-4!',
                     FOCUS
                   )}
                 >
@@ -206,7 +210,7 @@ export function BoardControls({
               onClick={onJump}
               disabled={!canJump}
               className={cn(
-                'h-11 flex-none border border-rock/28 px-3.5 text-sm text-rock transition-colors duration-150 enabled:hover:border-rock/50 disabled:cursor-not-allowed disabled:opacity-40',
+                'h-11 flex-none border border-rock/28 px-3.5 text-sm md:h-9 text-rock transition-colors duration-150 enabled:hover:border-rock/50 disabled:cursor-not-allowed disabled:opacity-40',
                 FOCUS
               )}
             >
@@ -231,7 +235,10 @@ export function BoardControls({
         <div
           role="group"
           aria-label="Source"
-          className={cn('flex gap-2 md:m-0 md:flex-wrap md:overflow-visible md:p-0', SCROLL_ROW)}
+          className={cn(
+            'flex gap-2 border-t border-outline px-3 py-2.5 md:m-0 md:flex-wrap md:overflow-visible md:px-4',
+            SCROLL_ROW
+          )}
         >
           {[null, ...SOURCES].map(s => (
             <button
@@ -240,7 +247,7 @@ export function BoardControls({
               aria-pressed={s === source}
               onClick={() => onSource(s)}
               className={cn(
-                'h-11 flex-none border px-3 text-[13px] whitespace-nowrap transition-colors duration-150 md:h-9',
+                'h-11 flex-none border px-3 text-[13px] whitespace-nowrap transition-colors duration-150 md:h-8',
                 FOCUS,
                 s === source ? ON : OFF
               )}

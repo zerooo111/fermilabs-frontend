@@ -1,8 +1,8 @@
 /**
- * The top of the leaderboard page: the headline, a line of plain copy and up
- * to three facts about the board, with the podium beside them. On
- * narrower screens the podium moves under the headline and the facts follow
- * it. Two checker strips run along the bottom edge.
+ * The top of the leaderboard page: the headline and one plain sentence, the
+ * podium beside them, and a row of up to four totals for the board under
+ * both. On narrower screens the podium moves under the headline. Two checker
+ * strips run along the bottom edge.
  */
 import type { ReactNode } from 'react';
 import { Bone, useNow } from '@/features/points';
@@ -25,60 +25,34 @@ function ClosesIn({ to, short }: { to: number; short?: boolean }) {
   );
 }
 
-function Tile({
-  label,
-  className,
-  valueClassName,
-  children,
-}: {
-  label: string;
-  className?: string;
-  valueClassName?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={cn('flex-[1_1_110px] bg-background px-4 py-3.5', className)}>
-      <dt className="text-[11px] tracking-[0.18em] whitespace-nowrap text-rock/60 uppercase">
-        {label}
-      </dt>
-      <dd className={cn('mt-1.5 font-mono text-xl whitespace-nowrap tabular-nums', valueClassName)}>
-        {children}
-      </dd>
-    </div>
-  );
-}
-
-/** The third fact: "This week +31,870", "Volume $1,284,300". */
+/** One of the totals under the headline: "Wallets 268,486", "Volume $1,284,300". */
 export interface HeroStat {
   label: string;
-  /** Already formatted. */
-  value: string;
-  /** `gain` is the green-grey of points earned; plain otherwise. */
+  /** Already formatted, or the live countdown. Undefined while it loads. */
+  value: ReactNode | undefined;
+  /** `gain` is the green of points earned; plain otherwise. */
   tone?: 'gain';
+}
+
+/** The countdown to the end of the running week, for a `HeroStat`. */
+export function WeekClosesIn({ to }: { to: number }) {
+  return <ClosesIn to={to} />;
 }
 
 export function Hero({
   kicker,
   live,
-  closesAtMs,
-  total,
-  totalLabel = 'Wallets',
-  stat,
+  stats,
   blurb,
   children,
 }: {
-  /** "Season 1 · Week 4". */
+  /** "Season 1 · Week 4 · Live". */
   kicker: string;
   /** The week is running: the kicker gets a blinking square. */
   live: boolean;
-  /** When the running week ends; null hides the countdown. */
-  closesAtMs: number | null;
-  /** How many are on the board; undefined while it loads. */
-  total: number | undefined;
-  /** "Wallets", or "Traders" on a trading board. */
-  totalLabel?: string;
-  /** Null or undefined hides the tile. */
-  stat?: HeroStat | null;
+  /** Up to four totals, in a row under the headline. */
+  stats: HeroStat[];
+  /** One plain sentence: what the board ranks and how. */
   blurb: string;
   /** The podium. */
   children: ReactNode;
@@ -90,54 +64,42 @@ export function Hero({
         <div className="lb-d75 h-3" />
       </div>
 
-      {/* One column until the text and the podium fit side by side (the mockup's 400px + 560px); then the podium takes the right and spans both rows. */}
-      <div className="relative mx-auto grid max-w-[1280px] grid-cols-1 gap-y-5 px-4 pt-7 pb-12 md:gap-y-8 md:px-8 md:pt-10 md:pb-16 min-[1136px]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] min-[1136px]:grid-rows-[1fr_auto] min-[1136px]:gap-x-12 min-[1136px]:gap-y-[22px] min-[1136px]:pt-14 min-[1136px]:pb-0">
-        <div className="flex min-w-0 flex-col gap-2.5 md:gap-[22px] min-[1136px]:col-start-1 min-[1136px]:row-start-1 min-[1136px]:self-end">
-          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] tracking-[0.2em] text-rock/60 uppercase md:text-xs">
-            {live && <span aria-hidden className="lb-blink inline-block size-1.5 bg-lichen" />}
-            <span>
-              {kicker}
-              {closesAtMs !== null && (
-                <span className="md:hidden">
-                  {' '}
-                  · closes in <ClosesIn to={closesAtMs} short />
-                </span>
-              )}
-            </span>
-          </p>
-          <h1 className="font-serif text-[46px] leading-none font-normal tracking-[-0.02em] md:text-[64px] min-[1136px]:text-[clamp(64px,5.3vw,76px)] min-[1136px]:leading-[0.98]">
-            Leaderboard
-          </h1>
-          <p className="font-serif text-[22px] leading-[1.4] text-amber-200 italic md:text-[30px]">
-            See where you rank.
-          </p>
+      <div className="relative mx-auto flex max-w-[1280px] flex-col gap-8 px-4 pt-7 pb-14 md:px-8 md:pt-10 md:pb-16">
+        {/* The headline and its sentence on the left, the podium on the right once both fit. */}
+        <div className="grid grid-cols-1 gap-6 min-[1136px]:grid-cols-[minmax(0,1fr)_minmax(0,560px)] min-[1136px]:items-end min-[1136px]:justify-between min-[1136px]:gap-12">
+          <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+            <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] tracking-[0.2em] text-rock/60 uppercase md:text-xs">
+              {live && <span aria-hidden className="lb-blink inline-block size-1.5 bg-lichen" />}
+              <span>{kicker}</span>
+            </p>
+            <h1 className="font-serif text-[46px] leading-none font-normal tracking-[-0.02em] md:text-[64px]">
+              Leaderboard
+            </h1>
+            <p className="max-w-[460px] text-[15px] leading-[1.45] text-rock/72 md:text-base">
+              {blurb}
+            </p>
+          </div>
+          <div className="min-w-0 empty:hidden">{children}</div>
         </div>
 
-        <div className="order-3 flex min-w-0 flex-col gap-4 md:gap-[22px] min-[1136px]:order-none min-[1136px]:col-start-1 min-[1136px]:row-start-2 min-[1136px]:pb-24">
-          <p className="max-w-[420px] text-[15px] leading-[1.45] text-rock/70">{blurb}</p>
-          <dl className="flex max-w-[460px] flex-wrap gap-px border border-outline bg-outline bg-clip-padding">
-            {closesAtMs !== null && (
-              <Tile label="Week closes in" className="hidden flex-[1_1_130px] md:block">
-                <ClosesIn to={closesAtMs} />
-              </Tile>
-            )}
-            <Tile label={totalLabel}>
-              {total === undefined ? <Bone className="h-7 w-16" /> : total.toLocaleString('en-US')}
-            </Tile>
-            {stat && (
-              <Tile
-                label={stat.label}
-                valueClassName={stat.tone === 'gain' ? 'text-lichen' : undefined}
+        {/* Unboxed, four to a row from a tablet up, so one or two totals don't stretch. */}
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-outline pt-6 md:grid-cols-4">
+          {stats.map(stat => (
+            <div key={stat.label} className="min-w-0">
+              <dt className="truncate text-[11px] tracking-[0.18em] text-rock/60 uppercase">
+                {stat.label}
+              </dt>
+              <dd
+                className={cn(
+                  'mt-1.5 truncate font-mono text-xl tabular-nums md:text-[28px] md:leading-tight',
+                  stat.tone === 'gain' && 'text-success'
+                )}
               >
-                {stat.value}
-              </Tile>
-            )}
-          </dl>
-        </div>
-
-        <div className="order-2 min-w-0 empty:hidden min-[1136px]:order-none min-[1136px]:col-start-2 min-[1136px]:row-span-2 min-[1136px]:row-start-1 min-[1136px]:self-end">
-          {children}
-        </div>
+                {stat.value === undefined ? <Bone className="h-7 w-20" /> : stat.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );

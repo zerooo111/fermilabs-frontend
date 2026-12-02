@@ -86,9 +86,9 @@ export function TintedAlien({
 
 // In reading order (first, second, third); `order` puts second on the left.
 const SLOTS = [
-  { order: 'order-2', beam: 'h-[160px] sm:h-[270px]', delay: '0s' },
-  { order: 'order-1', beam: 'h-[110px] sm:h-[190px]', delay: '-0.5s' },
-  { order: 'order-3', beam: 'h-[84px] sm:h-[150px]', delay: '-1s' },
+  { order: 'order-2', beam: 'h-[160px] sm:h-[200px]', delay: '0s' },
+  { order: 'order-1', beam: 'h-[110px] sm:h-[140px]', delay: '-0.5s' },
+  { order: 'order-3', beam: 'h-[84px] sm:h-[110px]', delay: '-1s' },
 ];
 
 const PLACE_TAGS: Record<number, string> = { 1: '1st place', 2: '2nd place', 3: '3rd place' };

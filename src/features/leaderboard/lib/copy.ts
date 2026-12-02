@@ -31,8 +31,8 @@ export function heroBlurb(
   running: { epoch: number; ends_at_ms: number } | null
 ): string {
   if (metric !== 'points')
-    return `Every wallet that traded on Fermi, ranked by ${RANKED_BY[metric]}.`;
-  const base = 'Every wallet earning ALIEN points, ranked by points.';
+    return `Wallets on Fermi ranked by ${RANKED_BY[metric]} over the selected period.`;
+  const base = 'Wallets ranked by ALIEN points over the selected period.';
   return running
     ? `${base} Week ${running.epoch} closes on ${dateUtcShort(running.ends_at_ms)}.`
     : base;

@@ -23,20 +23,22 @@ describe('heroBlurb', () => {
 
   it('says when the week closes on the points board', () => {
     expect(heroBlurb('points', running)).toBe(
-      'Every wallet earning ALIEN points, ranked by points. Week 4 closes on Sunday 6 Dec.'
+      'Wallets ranked by ALIEN points over the selected period. Week 4 closes on Sunday 6 Dec.'
     );
-    expect(heroBlurb('points', null)).toBe('Every wallet earning ALIEN points, ranked by points.');
+    expect(heroBlurb('points', null)).toBe(
+      'Wallets ranked by ALIEN points over the selected period.'
+    );
   });
 
   it('says what a trading board ranks by', () => {
     expect(heroBlurb('volume', running)).toBe(
-      'Every wallet that traded on Fermi, ranked by volume.'
+      'Wallets on Fermi ranked by volume over the selected period.'
     );
     expect(heroBlurb('trades', null)).toBe(
-      'Every wallet that traded on Fermi, ranked by number of trades.'
+      'Wallets on Fermi ranked by number of trades over the selected period.'
     );
     expect(heroBlurb('pnl', null)).toBe(
-      'Every wallet that traded on Fermi, ranked by realised PnL.'
+      'Wallets on Fermi ranked by realised PnL over the selected period.'
     );
   });
 });

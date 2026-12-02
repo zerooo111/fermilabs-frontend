@@ -24,9 +24,51 @@ import {
 } from '@/features/points';
 import type { BoardRow } from '../api/leaderboardClient';
 import { TOP_N, barPercent, rowDelta, weekPoints, type Delta, type Pinned } from '../model/board';
-import { METRICS, count, usdWhole, type Metric } from '../model/metric';
+import { METRICS, count, usdWhole, type Metric, type MetricId } from '../model/metric';
 import { spokenAmount, valueTone } from '../lib/value';
 import { DeltaTag } from './atoms';
+
+/**
+ * A column name. When the board can rank by that column it is a button that
+ * re-ranks by it; the column the board is ranked by carries a ▾.
+ */
+function ColumnHead({
+  label,
+  id,
+  ranked,
+  sortable,
+  onSort,
+}: {
+  label: string;
+  id: MetricId;
+  ranked: boolean;
+  sortable: boolean;
+  onSort?: (id: MetricId) => void;
+}) {
+  const mark = (
+    <span aria-hidden className={cn('ml-1 inline-block', !ranked && 'invisible')}>
+      ▾
+    </span>
+  );
+  if (!sortable || ranked || !onSort)
+    return (
+      <span aria-hidden className={cn('text-right', ranked && 'text-rock')}>
+        {label}
+        {mark}
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      onClick={() => onSort(id)}
+      aria-label={`Rank by ${label.toLowerCase()}`}
+      className="-my-1.5 justify-self-end py-1.5 text-right tracking-[0.2em] uppercase transition-colors duration-150 hover:text-rock focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+    >
+      {label}
+      {mark}
+    </button>
+  );
+}
 
 /**
  * Column widths in px: the mockup's, and a tighter set for a narrow table.
@@ -62,14 +104,6 @@ const LINE = 'border-b border-dashed border-rock/15';
 const ROW_HEIGHT = 'h-[62px] @[640px]:h-[54px]';
 const PHONE_TOP_RULE = 'border-t border-outline @[640px]:border-t-0';
 
-// The full address replaces the short one once the table is wide enough to
-// fit it, which depends on how many of the optional columns are showing.
-const ADDRESS = [
-  { short: '@[780px]:hidden', full: 'hidden @[780px]:inline' },
-  { short: '@[930px]:hidden', full: 'hidden @[930px]:inline' },
-  { short: '@[1060px]:hidden', full: 'hidden @[1060px]:inline' },
-];
-
 /** A Paper Mono character's width as a share of the font size, rounded up. */
 const MONO = 0.62;
 const monoWidth = (chars: number, fontSize: number) => Math.ceil(chars * fontSize * MONO);
@@ -89,9 +123,11 @@ function rankColumn(rows: BoardRow[], baseline: boolean) {
     rank = Math.max(rank, points(r.rank).length + 1);
     delta = Math.max(delta, deltaLength(rowDelta(r, baseline)));
   }
-  const table = monoWidth(rank, 17) + (delta ? 10 + monoWidth(delta, 12) : 0);
+  // The rank sits in a box: its text plus 10px of padding a side and the border.
+  const box = (size: number) => Math.max(36, monoWidth(rank, size) + 22);
+  const table = box(15) + (delta ? 10 + monoWidth(delta, 12) : 0);
   return {
-    phone: Math.max(44, monoWidth(rank, 15), monoWidth(delta, 11)),
+    phone: Math.max(box(14), monoWidth(delta, 11)),
     narrow: Math.max(baseline ? 92 : 68, table),
     wide: Math.max(baseline ? 112 : 76, table),
   };
@@ -172,6 +208,8 @@ export function BoardTable({
   metric = METRICS.points,
   rowRef,
   emptyTitle,
+  sortable = [],
+  onSort,
 }: {
   /** The page being shown; undefined while it loads. */
   rows: BoardRow[] | undefined;
@@ -196,6 +234,9 @@ export function BoardTable({
   metric?: Metric;
   rowRef?: (wallet: string, el: HTMLElement | null) => void;
   emptyTitle: string;
+  /** The metrics a column name can re-rank the board by. */
+  sortable?: MetricId[];
+  onSort?: (id: MetricId) => void;
 }) {
   if (error) return <Notice title="Couldn't load the leaderboard.">Try again in a minute.</Notice>;
   if (rows?.length === 0) return <Notice title={emptyTitle} />;
@@ -236,7 +277,6 @@ export function BoardTable({
     '--lb-cols': columns(rank.narrow, NARROW),
     '--lb-cols-wide': columns(rank.wide, WIDE),
   } as CSSProperties;
-  const address = ADDRESS[(withSource ? 1 : 0) + (withWeek ? 1 : 0) + (second ? 1 : 0)];
 
   const row = (r: BoardRow, bar: number) => {
     const isMe = r.wallet === me;
@@ -252,16 +292,7 @@ export function BoardTable({
         <PixelAlien wallet={r.wallet} className="w-[33px]" />
         <span className="flex min-w-0 flex-col">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-mono text-sm">
-              {account ? (
-                shortAddress(r.wallet)
-              ) : (
-                <>
-                  <span className={address.short}>{shortAddress(r.wallet)}</span>
-                  <span className={address.full}>{r.wallet}</span>
-                </>
-              )}
-            </span>
+            <span className="truncate font-mono text-sm">{shortAddress(r.wallet)}</span>
             {isMe && <Tag className="border-amber-200/70 text-amber-200">You</Tag>}
             {isFound && <Tag className="border-lichen/70 text-lichen">Found</Tag>}
             {account && (
@@ -301,14 +332,20 @@ export function BoardTable({
           />
         )}
 
-        <span className="flex flex-col font-mono leading-tight tabular-nums @[640px]:flex-row @[640px]:items-baseline @[640px]:gap-2.5">
+        <span className="flex flex-col items-start gap-0.5 font-mono leading-tight tabular-nums @[640px]:flex-row @[640px]:items-center @[640px]:gap-2.5">
+          {/* The rank in a box, the top three in amber. */}
           <span
             className={cn(
-              'text-[15px] @[640px]:text-[17px]',
-              r.rank <= 3 || isMe ? 'text-amber-200' : 'text-rock'
+              'inline-flex h-7 min-w-9 items-center justify-center border px-2.5 text-sm @[640px]:h-8 @[640px]:text-[15px]',
+              r.rank <= 3
+                ? 'border-amber-200/70 text-amber-200'
+                : isMe
+                  ? 'border-amber-200/40 text-amber-200'
+                  : 'border-rock/20 text-rock'
             )}
           >
-            #{points(r.rank)}
+            <span className="sr-only">Rank </span>
+            {points(r.rank)}
           </span>
           <DeltaTag delta={rowDelta(r, baseline)} className="text-[11px] @[640px]:text-xs" />
         </span>
@@ -371,20 +408,31 @@ export function BoardTable({
 
   return (
     <div className="@container" style={vars}>
-      {/* The column names are for the eye; each row's values say what they are. */}
+      {/* The column names are for the eye (each row's values say what they are), except the ones that re-rank the board. */}
       <div
-        aria-hidden
         className={cn(
           GRID,
-          'hidden border-b border-outline pb-2.5 text-[11px] tracking-[0.2em] text-rock/60 uppercase @[640px]:grid'
+          'hidden border-b border-outline py-2.5 text-[11px] tracking-[0.2em] text-rock/60 uppercase @[640px]:grid'
         )}
       >
-        <span>Rank</span>
-        <span>Wallet</span>
-        {withSource && <span>Top source</span>}
-        {withWeek && <span className="text-right">This week</span>}
-        {second && <span className="text-right">{second.label}</span>}
-        <span className="text-right">{metric.label}</span>
+        <span aria-hidden>Rank</span>
+        <span aria-hidden>Wallet</span>
+        {withSource && <span aria-hidden>Top source</span>}
+        {withWeek && (
+          <span aria-hidden className="text-right">
+            This week
+          </span>
+        )}
+        {second && metric.secondary && (
+          <ColumnHead
+            label={second.label}
+            id={metric.secondary}
+            ranked={false}
+            sortable={sortable.includes(metric.secondary)}
+            onSort={onSort}
+          />
+        )}
+        <ColumnHead label={metric.label} id={metric.id} ranked sortable onSort={onSort} />
       </div>
 
       {!rows ? (
