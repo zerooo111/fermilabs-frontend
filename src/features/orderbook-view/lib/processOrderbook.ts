@@ -101,11 +101,11 @@ const formatWithPrecision = (value: number): string => {
 
 /**
  * Formats a scaled integer price for display using appropriate precision.
- * @param price The scaled integer price
+ * @param price The scaled integer price, as a string when it came out of BN math
  * @param quoteTokenName The quote token name for decimal determination
  * @returns A string representation with dynamic precision.
  */
-export const formatPrice = (price: number, quoteDecimals: number): string => {
+export const formatPrice = (price: number | string, quoteDecimals: number): string => {
   const priceBN = toBN(price);
   if (!priceBN) return '0.00';
 
@@ -194,6 +194,14 @@ export type AggregatedOrder = {
   levelQuantity: number;
   /** Notional (price_raw * quantity_raw) matching `quantity` — per level or cumulative. */
   total: BN;
+  /**
+   * Size (scaled integer) resting from the best price through this row, in both
+   * depth modes. The hover tooltip needs a running total whichever mode the
+   * book is in, and `quantity` only carries one in `cumulative` mode.
+   */
+  cumQuantity: number;
+  /** Notional (price_raw * quantity_raw) matching `cumQuantity`. */
+  cumTotal: BN;
   /** The visual depth percentage (0-100) of `quantity` relative to the largest visible one. */
   depth: number;
 };
@@ -206,6 +214,8 @@ export type ProcessedOrderbook = {
   sells: (AggregatedOrder | null)[];
   /** The difference between the best ask and best bid price. */
   spread: number;
+  /** Midpoint of the raw best bid and ask (scaled integer); null when a side is empty. */
+  midPrice: number | null;
   /** Timestamp of the last update received from the source. */
   lastUpdated: Date;
 };
@@ -251,12 +261,16 @@ const buildSide = (
   let bucketNotional = new BN(0);
   const levels: AggregatedOrder[] = [];
 
+  // Called once the bucket is complete, so the running totals already cover
+  // every order from the best price through this row.
   const flush = (price: number) => {
     levels.push({
       price,
       quantity: cumulative ? runningQuantity : bucketQuantity,
       levelQuantity: bucketQuantity,
       total: cumulative ? runningNotional : bucketNotional,
+      cumQuantity: runningQuantity,
+      cumTotal: runningNotional,
       depth: 0,
     });
     bucketPrice = null;
@@ -314,6 +328,7 @@ export const processOrderbook = (
       buys: Array(maxRows).fill(null),
       sells: Array(maxRows).fill(null),
       spread: 0,
+      midPrice: null,
       lastUpdated: new Date(0),
     };
   }
@@ -351,11 +366,13 @@ export const processOrderbook = (
   const bestAsk = best(orderbook.asks, (a, b) => a < b);
   const bestBid = best(orderbook.bids, (a, b) => a > b);
   const spread = bestAsk !== null && bestBid !== null ? bestAsk - bestBid : 0;
+  const midPrice = bestAsk !== null && bestBid !== null ? (bestAsk + bestBid) / 2 : null;
 
   return {
     buys: [...bids, ...Array(Math.max(0, maxRows - bids.length)).fill(null)],
     sells: [...asks, ...Array(Math.max(0, maxRows - asks.length)).fill(null)],
     spread,
+    midPrice,
     lastUpdated: orderbook.lastUpdated,
   };
 };
