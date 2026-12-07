@@ -2,7 +2,7 @@
  * Orderbook row component
  * Displays a single row in the orderbook
  */
-import { useState } from 'react';
+import { useState, type PointerEventHandler } from 'react';
 import type BN from 'bn.js';
 import { cn } from '@/lib/utils';
 import { formatPrice, formatQuantity, formatNotional } from '../lib/processOrderbook';
@@ -19,6 +19,13 @@ type OrderbookRowProps = {
   side: 'Buy' | 'Sell';
   baseDecimals: number;
   quoteDecimals: number;
+  /** Part of the hovered range: between the best price and the hovered row. */
+  highlighted?: boolean;
+  /** The hovered row itself, i.e. the far edge of the highlighted range. */
+  isHoveredEdge?: boolean;
+  onPointerEnter?: PointerEventHandler<HTMLDivElement>;
+  onPointerMove?: PointerEventHandler<HTMLDivElement>;
+  onPointerDown?: PointerEventHandler<HTMLDivElement>;
 };
 
 export function OrderbookRow({
@@ -30,6 +37,11 @@ export function OrderbookRow({
   side,
   quoteDecimals,
   baseDecimals,
+  highlighted = false,
+  isHoveredEdge = false,
+  onPointerEnter,
+  onPointerMove,
+  onPointerDown,
 }: OrderbookRowProps) {
   // Bump a key whenever the size at this price changes so the flash layer
   // remounts and its animation replays. Skipped on mount, so a fresh book or
@@ -48,7 +60,20 @@ export function OrderbookRow({
   }
 
   return (
-    <div className="relative w-full h-[22px]">
+    <div
+      className={cn(
+        // select-none: dragging down the levels would otherwise paint a text
+        // selection across the rows it passes.
+        'relative w-full h-[22px] select-none',
+        // Dashed rule on the far edge of the hovered range. Asks are rendered
+        // bottom-up, so for them that edge is the top of the row.
+        isHoveredEdge && 'border-dashed border-rock/40',
+        isHoveredEdge && (side === 'Buy' ? 'border-b' : 'border-t')
+      )}
+      onPointerEnter={onPointerEnter}
+      onPointerMove={onPointerMove}
+      onPointerDown={onPointerDown}
+    >
       {/* Depth indicator, anchored left on both sides. The ask bar uses a
           darker red at higher opacity; at 0.14 the danger token reads brown
           over the green-tinted background. */}
@@ -59,6 +84,11 @@ export function OrderbookRow({
         )}
         style={{ width: `${depth}%` }}
       />
+
+      {/* Hover range tint, over the depth bar and under the content layer. */}
+      {highlighted && (
+        <div aria-hidden className="absolute inset-0 bg-rock/10 pointer-events-none" />
+      )}
 
       {/* Size-change flash (see row-flash.css) */}
       {flashing && (
@@ -84,7 +114,9 @@ export function OrderbookRow({
         >
           {/* Price */}
           <div className="text-left">
-            <span className="tabular-nums">{formatPrice(price, quoteDecimals)}</span>
+            <span className={cn('tabular-nums', isHoveredEdge && 'font-bold')}>
+              {formatPrice(price, quoteDecimals)}
+            </span>
           </div>
 
           {/* Size */}
