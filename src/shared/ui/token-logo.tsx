@@ -4,6 +4,7 @@
  */
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
+import { logoKey, type LogoKey } from './token-logo-key';
 
 function Sol({ size }: { size: number }) {
   const id = useId();
@@ -53,10 +54,49 @@ function Eth({ size }: { size: number }) {
   );
 }
 
-const LOGOS: Record<string, (p: { size: number }) => React.JSX.Element> = {
+/**
+ * A brand-coloured circle with the ticker in the app's mono font, for a listing
+ * whose real mark we don't have yet.
+ */
+function tickerTile(label: string, bg: string, fg: string) {
+  // Mono glyphs run ~0.6em wide; keep any label inside the circle.
+  const fontSize = Math.min(13, 25 / (0.6 * label.length));
+  return function TickerTile({ size }: { size: number }) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
+        <circle cx="16" cy="16" r="16" fill={bg} />
+        <text
+          x="16"
+          y="16"
+          fill={fg}
+          fontFamily="'Paper Mono', ui-monospace, monospace"
+          fontSize={fontSize}
+          fontWeight="600"
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {label}
+        </text>
+      </svg>
+    );
+  };
+}
+
+// The RWA equities are interim ticker marks, not the companies' logos: PudgyPenguin
+// is collecting the real assets. Dropping one in means writing it as a component
+// like Sol/Btc/Eth above and replacing that single entry — the aliases in
+// token-logo-key.ts keep pointing at it. NVIDIA green takes black text, the way
+// NVIDIA sets it; white on it fails contrast.
+const LOGOS: Record<LogoKey, (p: { size: number }) => React.JSX.Element> = {
   SOL: Sol,
   BTC: Btc,
   ETH: Eth,
+  NVDA: tickerTile('NVDA', '#76B900', '#000'),
+  GOOGL: tickerTile('GOOGL', '#4285F4', '#FFF'),
+  AAPL: tickerTile('AAPL', '#000', '#FFF'),
+  SPCX: tickerTile('SPCX', '#000', '#FFF'),
+  ANT: tickerTile('ANT', '#1677FF', '#FFF'),
+  SKHYNIX: tickerTile('SK', '#E31D1A', '#FFF'),
 };
 
 export function TokenLogo({
@@ -68,7 +108,8 @@ export function TokenLogo({
   size?: number;
   className?: string;
 }) {
-  const Logo = LOGOS[symbol.toUpperCase()];
+  const Logo: ((p: { size: number }) => React.JSX.Element) | undefined =
+    LOGOS[logoKey(symbol) as LogoKey];
   return (
     <span
       className={cn('inline-flex shrink-0 items-center justify-center', className)}
