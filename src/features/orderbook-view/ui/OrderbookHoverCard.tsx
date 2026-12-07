@@ -70,8 +70,11 @@ export function OrderbookHoverCard({
   return createPortal(
     <div
       ref={cardRef}
-      className="fixed z-50 flex flex-col gap-1 border border-outline bg-card px-3 py-2 text-xs text-rock/50 pointer-events-none"
+      className="glass z-50 flex flex-col gap-1 px-3 py-2 text-xs text-rock/50 pointer-events-none"
       style={{
+        // Inline so it wins over `.glass`, whose unlayered `position: relative`
+        // beats Tailwind's `fixed` utility.
+        position: 'fixed',
         top,
         right: window.innerWidth - anchorLeft + CARD_GAP_PX,
         transform: 'translateY(-50%)',
