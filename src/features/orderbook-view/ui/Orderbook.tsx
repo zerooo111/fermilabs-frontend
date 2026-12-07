@@ -2,7 +2,7 @@
  * Orderbook component
  * Displays the orderbook for the selected market
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { isEqual } from 'lodash';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useAtomValue } from 'jotai';
@@ -14,6 +14,7 @@ import { processOrderbook, formatPrice } from '../lib/processOrderbook';
 import { priceGroupAtom } from '../model/orderbook';
 
 import { OrderbookRow } from './OrderbookRow';
+import { OrderbookHoverCard } from './OrderbookHoverCard';
 import { DepthModeSelector } from './DepthModeSelector';
 import { PriceGroupSelector } from './PriceGroupSelector';
 import { Trades } from './Trades';
@@ -30,6 +31,22 @@ const HEADER_PX = 28; // column headers row (h-7, border inside)
 const SPREAD_PX = 28; // spread bar between asks and bids (h-7, borders inside)
 const MIN_ROWS_PER_SIDE = 5;
 const MAX_ROWS_PER_SIDE = 30;
+
+/**
+ * The row the pointer is on, plus where it ended up on screen. Rows are
+ * indexed from the best price on each side, so every row with a lower index
+ * lies between the spread and this one and is part of the hovered range.
+ * The anchors are read when the hover moves to a new row rather than derived
+ * from the row height: sides stretch their rows to fill the leftover pixels.
+ */
+type HoverTarget = {
+  side: 'Buy' | 'Sell';
+  index: number;
+  /** Vertical centre of the row, in viewport coordinates. */
+  anchorY: number;
+  /** Left edge of the book, in viewport coordinates. */
+  anchorLeft: number;
+};
 
 /**
  * `standalone` is used inside a dock pane: the parent owns the width and the
@@ -99,6 +116,45 @@ export function Orderbook({ standalone = false }: { standalone?: boolean } = {})
     return lastProcessedRef.current;
   }, [orderbook, orderbookRows, priceGroup, selectedMarket?.quoteDecimals]);
 
+  // Hover/drag over the levels: highlights everything from the best price down
+  // to the pointer and opens the summary card beside it.
+  const bookRef = useRef<HTMLDivElement | null>(null);
+  const [hover, setHover] = useState<HoverTarget | null>(null);
+
+  const hoverRow =
+    (side: 'Buy' | 'Sell', index: number) => (event: PointerEvent<HTMLDivElement>) => {
+      const book = bookRef.current;
+      if (!book || (hover?.side === side && hover.index === index)) return;
+      const row = event.currentTarget.getBoundingClientRect();
+      setHover({
+        side,
+        index,
+        anchorY: row.top + row.height / 2,
+        anchorLeft: book.getBoundingClientRect().left,
+      });
+    };
+
+  /**
+   * A touch drag starts with implicit pointer capture on the row it began on,
+   * so without releasing it the rest of the drag never reaches the other rows.
+   */
+  const releaseTouchCapture = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'touch') return;
+    const target = event.target as Element;
+    if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+  };
+
+  /** A finger never "leaves" the book, so lifting it has to clear the hover. */
+  const clearTouchHover = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') setHover(null);
+  };
+
+  const hoveredOrder = hover
+    ? ((hover.side === 'Buy' ? processedOrderbook?.buys : processedOrderbook?.sells)?.[
+        hover.index
+      ] ?? null)
+    : null;
+
   const ROW_HEIGHT_CLASS = 'h-[22px]';
 
   function SkeletonOrderbookRow() {
@@ -125,10 +181,14 @@ export function Orderbook({ standalone = false }: { standalone?: boolean } = {})
   }
 
   /** Slot past the last level on a side: dashes keep the column rhythm so a
-   * thin book reads as "no orders here" rather than a blank gap. */
+   * thin book reads as "no orders here" rather than a blank gap. There is no
+   * range to summarise here, so reaching one drops the hover. */
   function EmptyOrderbookRow() {
     return (
-      <div className={`relative w-full select-none ${ROW_HEIGHT_CLASS}`}>
+      <div
+        className={`relative w-full select-none ${ROW_HEIGHT_CLASS}`}
+        onPointerEnter={() => setHover(null)}
+      >
         <div className="grid grid-cols-3 gap-4 items-center px-3 h-full font-mono text-xs leading-none text-rock/20">
           <div className="text-left">—</div>
           <div className="text-right">—</div>
@@ -160,7 +220,13 @@ export function Orderbook({ standalone = false }: { standalone?: boolean } = {})
       </div>
 
       {/* Orderbook Content */}
-      <div className="flex flex-col">
+      <div
+        ref={bookRef}
+        className="flex flex-col"
+        onPointerLeave={() => setHover(null)}
+        onPointerUp={clearTouchHover}
+        onPointerCancel={() => setHover(null)}
+      >
         {isLoading || !processedOrderbook ? (
           <>
             {/* Skeleton Sells (asks) */}
@@ -199,6 +265,11 @@ export function Orderbook({ standalone = false }: { standalone?: boolean } = {})
                     side="Sell"
                     quoteDecimals={selectedMarket.quoteDecimals}
                     baseDecimals={selectedMarket.baseDecimals}
+                    highlighted={hover?.side === 'Sell' && i <= hover.index}
+                    isHoveredEdge={hover?.side === 'Sell' && i === hover.index}
+                    onPointerEnter={hoverRow('Sell', i)}
+                    onPointerMove={hoverRow('Sell', i)}
+                    onPointerDown={releaseTouchCapture}
                   />
                 ) : (
                   <EmptyOrderbookRow key={`empty-sell-${i}`} />
@@ -228,6 +299,11 @@ export function Orderbook({ standalone = false }: { standalone?: boolean } = {})
                     side="Buy"
                     quoteDecimals={selectedMarket.quoteDecimals}
                     baseDecimals={selectedMarket.baseDecimals}
+                    highlighted={hover?.side === 'Buy' && i <= hover.index}
+                    isHoveredEdge={hover?.side === 'Buy' && i === hover.index}
+                    onPointerEnter={hoverRow('Buy', i)}
+                    onPointerMove={hoverRow('Buy', i)}
+                    onPointerDown={releaseTouchCapture}
                   />
                 ) : (
                   <EmptyOrderbookRow key={`empty-buy-${i}`} />
@@ -235,6 +311,21 @@ export function Orderbook({ standalone = false }: { standalone?: boolean } = {})
               )}
             </div>
           </>
+        )}
+
+        {hover && hoveredOrder && (
+          <OrderbookHoverCard
+            price={hoveredOrder.price}
+            cumQuantity={hoveredOrder.cumQuantity}
+            cumTotal={hoveredOrder.cumTotal}
+            midPrice={processedOrderbook?.midPrice ?? null}
+            anchorY={hover.anchorY}
+            anchorLeft={hover.anchorLeft}
+            baseTokenName={selectedMarket.baseTokenName}
+            quoteTokenName={selectedMarket.quoteTokenName}
+            baseDecimals={selectedMarket.baseDecimals}
+            quoteDecimals={selectedMarket.quoteDecimals}
+          />
         )}
       </div>
     </>

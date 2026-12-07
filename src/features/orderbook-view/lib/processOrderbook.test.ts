@@ -148,6 +148,132 @@ describe('processOrderbook price grouping', () => {
   });
 });
 
+describe('processOrderbook cumulative fields', () => {
+  /** Running size/notional per row, dropping the padding. */
+  const cumulatives = (side: (AggregatedOrder | null)[]) =>
+    side
+      .filter((o): o is AggregatedOrder => o !== null)
+      .map(({ cumQuantity, cumTotal }) => ({ cumQuantity, cumTotal: cumTotal.toString() }));
+
+  it('accumulates from the best price down in level mode', () => {
+    const processed = processOrderbook(
+      book({ bids: [level(9980, 1), level(9940, 2), level(9930, 3)] }),
+      12,
+      0,
+      QUOTE_DECIMALS
+    );
+
+    expect(cumulatives(processed.buys)).toEqual([
+      { cumQuantity: 1, cumTotal: String(9980) },
+      { cumQuantity: 3, cumTotal: String(9980 + 9940 * 2) },
+      { cumQuantity: 6, cumTotal: String(9980 + 9940 * 2 + 9930 * 3) },
+    ]);
+  });
+
+  it('accumulates asks from the best ask up', () => {
+    const processed = processOrderbook(
+      book({ asks: [level(10030, 2), level(10010, 1)] }),
+      12,
+      0,
+      QUOTE_DECIMALS
+    );
+
+    expect(cumulatives(processed.sells)).toEqual([
+      { cumQuantity: 1, cumTotal: String(10010) },
+      { cumQuantity: 3, cumTotal: String(10010 + 10030 * 2) },
+    ]);
+  });
+
+  it('agrees between the two depth modes for the same book', () => {
+    const levelMode = processOrderbook(
+      book({ bids: [level(9980, 1), level(9940, 2), level(9850, 4), level(9710, 8)] }),
+      12,
+      0,
+      QUOTE_DECIMALS
+    );
+    // Same book expressed as the server's running totals: 1, 3, 7, 15.
+    const cumulativeMode = processOrderbook(
+      book({
+        depthMode: 'cumulative',
+        bids: [level(9980, 1), level(9940, 3), level(9850, 7), level(9710, 15)],
+      }),
+      12,
+      0,
+      QUOTE_DECIMALS
+    );
+
+    expect(cumulatives(cumulativeMode.buys)).toEqual(cumulatives(levelMode.buys));
+    expect(cumulatives(levelMode.buys)).toEqual([
+      { cumQuantity: 1, cumTotal: String(9980) },
+      { cumQuantity: 3, cumTotal: String(9980 + 9940 * 2) },
+      { cumQuantity: 7, cumTotal: String(9980 + 9940 * 2 + 9850 * 4) },
+      { cumQuantity: 15, cumTotal: String(9980 + 9940 * 2 + 9850 * 4 + 9710 * 8) },
+    ]);
+  });
+
+  it('agrees between the two depth modes with price grouping on', () => {
+    const levelMode = processOrderbook(
+      book({ bids: [level(9980, 1), level(9940, 2), level(9850, 4), level(9710, 8)] }),
+      12,
+      1,
+      QUOTE_DECIMALS
+    );
+    const cumulativeMode = processOrderbook(
+      book({
+        depthMode: 'cumulative',
+        bids: [level(9980, 1), level(9940, 3), level(9850, 7), level(9710, 15)],
+      }),
+      12,
+      1,
+      QUOTE_DECIMALS
+    );
+
+    // Grouping merges 9980 and 9940 into the 9900 bucket, so the first row
+    // already carries both; the running totals still use each order's price.
+    expect(cumulatives(levelMode.buys)).toEqual([
+      { cumQuantity: 3, cumTotal: String(9980 + 9940 * 2) },
+      { cumQuantity: 7, cumTotal: String(9980 + 9940 * 2 + 9850 * 4) },
+      { cumQuantity: 15, cumTotal: String(9980 + 9940 * 2 + 9850 * 4 + 9710 * 8) },
+    ]);
+    expect(cumulatives(cumulativeMode.buys)).toEqual(cumulatives(levelMode.buys));
+  });
+
+  it('matches the row totals in cumulative mode', () => {
+    const processed = processOrderbook(
+      book({
+        depthMode: 'cumulative',
+        bids: [level(9980, 1), level(9940, 3), level(9850, 7)],
+      }),
+      12,
+      0,
+      QUOTE_DECIMALS
+    );
+
+    for (const order of processed.buys.filter((o): o is AggregatedOrder => o !== null)) {
+      expect(order.cumQuantity).toBe(order.quantity);
+      expect(order.cumTotal.toString()).toBe(order.total.toString());
+    }
+  });
+});
+
+describe('processOrderbook mid price', () => {
+  it('sits halfway between the raw best bid and ask, whatever the grouping', () => {
+    const raw = book({
+      bids: [level(9940, 2), level(9980, 1)],
+      asks: [level(10030, 2), level(10010, 1)],
+    });
+
+    expect(processOrderbook(raw, 12, 0, QUOTE_DECIMALS).midPrice).toBe(9995);
+    expect(processOrderbook(raw, 12, 1, QUOTE_DECIMALS).midPrice).toBe(9995);
+  });
+
+  it('is null when either side is empty', () => {
+    expect(processOrderbook(book({ bids: [level(9980, 1)] })).midPrice).toBeNull();
+    expect(processOrderbook(book({ asks: [level(10010, 1)] })).midPrice).toBeNull();
+    expect(processOrderbook(null).midPrice).toBeNull();
+  });
+});
+
 describe('processOrderbook with out-of-range levels', () => {
   it('does not throw on a price beyond the safe integer range', () => {
     // A resting ask at 1e15 quote units is 1e21 raw with 6 decimals.
