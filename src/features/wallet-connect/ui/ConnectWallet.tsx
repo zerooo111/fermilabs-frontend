@@ -1,7 +1,7 @@
 /**
  * ConnectWallet.tsx
  * A custom button component that handles wallet connection and displays wallet status
- * Wallet state comes from wallet-adapter, backed by the active Privy wallet
+ * Wallet state comes from wallet-adapter (a directly connected wallet, or Privy's)
  */
 
 import { useWallet } from '@solana/wallet-adapter-react';
@@ -116,8 +116,8 @@ export function ConnectWallet({ menuItems }: { menuItems?: ReactNode }) {
     }
   }, [publicKey, walletName, isEmbedded, disconnect, setSession, setPointsSession, queryClient]);
 
-  // Logging out ends the Privy session, so switching wallets is logout → gate.
-  // Open the next login a tick later, once Privy's logged-out state renders.
+  // Switching wallets is logout → gate (with Privy, logging out also ends its
+  // session). Open the next login a tick later, once the logged-out state renders.
   const handleChangeWallet = useCallback(async () => {
     await handleDisconnect();
     setTimeout(openConnect, 0);
