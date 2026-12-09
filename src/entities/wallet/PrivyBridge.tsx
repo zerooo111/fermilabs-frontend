@@ -17,7 +17,8 @@ import {
   type PrivySigner,
   type PrivyWalletAdapter,
 } from './PrivyWalletAdapter';
-import { embeddedWalletsEnabled, privyChain } from './privyConfig';
+import { embeddedWalletsEnabled } from './auth';
+import { solanaChain } from './cluster';
 
 export function PrivyBridge({ adapter }: { adapter: PrivyWalletAdapter }) {
   const { ready, authenticated, user, logout } = usePrivy();
@@ -90,7 +91,7 @@ export function PrivyBridge({ adapter }: { adapter: PrivyWalletAdapter }) {
         const { signedTransaction } = await signTransactionRef.current({
           transaction,
           wallet: active,
-          chain: privyChain,
+          chain: solanaChain,
         });
         return signedTransaction;
       },

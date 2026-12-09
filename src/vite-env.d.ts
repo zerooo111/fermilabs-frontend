@@ -19,6 +19,8 @@ interface ImportMetaEnv {
   readonly VITE_FERMI_AUTHORITY?: string;
   /** Gateway with the vault sync (/v2/vaults); unset means FLP vaults only. */
   readonly VITE_VAULTS_GATEWAY_URL?: string;
+  /** "privy" logs in through Privy; anything else connects wallets directly. */
+  readonly VITE_AUTH_PROVIDER?: string;
 }
 
 interface ImportMeta {
