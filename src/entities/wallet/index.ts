@@ -10,7 +10,14 @@ export {
   useActiveWalletInfo,
   useAccountIdentity,
   WalletModel,
+} from './model';
+export {
+  authProvider,
+  embeddedWalletsEnabled,
+  privyIdentityToken,
   type AccountIdentity,
   type LoginMethod,
-} from './model';
-export { embeddedWalletsEnabled, privyIdentityToken, solscanAccountUrl } from './privyConfig';
+} from './auth';
+export { solscanAccountUrl } from './cluster';
+export { WalletList } from './ui/WalletList';
+export { WalletPickerHeader, WalletPickerFootnote } from './ui/WalletPickerDialog';

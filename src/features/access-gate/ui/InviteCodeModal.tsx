@@ -17,7 +17,15 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
-import { embeddedWalletsEnabled, useAccountIdentity, useWalletLogin } from '@/entities/wallet';
+import {
+  WalletList,
+  WalletPickerFootnote,
+  WalletPickerHeader,
+  authProvider,
+  embeddedWalletsEnabled,
+  useAccountIdentity,
+  useWalletLogin,
+} from '@/entities/wallet';
 
 import { AccessGateError, redeemInvite, requestChallenge } from '../api/accessClient';
 import { gateOpenAtom, gateLoadingAtom, accessSessionAtom } from '../model/accessAtoms';
@@ -117,7 +125,7 @@ export function InviteCodeModal() {
     }
   };
 
-  // Hand off to Privy's modal. Close ours first (without the dismiss/disconnect
+  // Privy: hand off to Privy's modal. Close ours first (without the dismiss/disconnect
   // path) so the Radix focus trap doesn't block it; useAccessGate reopens the
   // gate on connect if the wallet still needs a code.
   const handleLogin = () => {
@@ -233,34 +241,46 @@ export function InviteCodeModal() {
         ) : // ── Step 2: Wallet connect ──
         !publicKey ? (
           <>
-            <DialogHeader className="gap-2 pr-6">
-              <div className="flex items-center gap-2.5">
-                <HeaderIcon>
-                  <Wallet className="size-6" />
-                </HeaderIcon>
-                <DialogTitle className="text-base font-semibold">
-                  {embeddedWalletsEnabled ? 'Log in to Fermilabs' : 'Connect your wallet'}
-                </DialogTitle>
-              </div>
-              <DialogDescription className="text-sm text-rock/60 leading-relaxed">
-                {embeddedWalletsEnabled
-                  ? 'Continue with email, Google, X, or a Solana wallet.'
-                  : 'Connect a Solana wallet such as Phantom or Solflare.'}{' '}
-                We'll then ask you for your invite or referral code.
-              </DialogDescription>
-            </DialogHeader>
+            {authProvider === 'direct' ? (
+              // The picker sits in the gate itself; once the wallet connects,
+              // the gate moves on to the code (or closes for a member).
+              <>
+                <WalletPickerHeader description="Pick a Solana wallet. We'll then ask you for your invite or referral code." />
+                <WalletList />
+                <WalletPickerFootnote />
+              </>
+            ) : (
+              <>
+                <DialogHeader className="gap-2 pr-6">
+                  <div className="flex items-center gap-2.5">
+                    <HeaderIcon>
+                      <Wallet className="size-6" />
+                    </HeaderIcon>
+                    <DialogTitle className="text-base font-semibold">
+                      {embeddedWalletsEnabled ? 'Log in to Fermilabs' : 'Connect your wallet'}
+                    </DialogTitle>
+                  </div>
+                  <DialogDescription className="text-sm text-rock/60 leading-relaxed">
+                    {embeddedWalletsEnabled
+                      ? 'Continue with email, Google, X, or a Solana wallet.'
+                      : 'Connect a Solana wallet such as Phantom or Solflare.'}{' '}
+                    We'll then ask you for your invite or referral code.
+                  </DialogDescription>
+                </DialogHeader>
 
-            <Button onClick={handleLogin} disabled={!loginReady} size="lg" className="w-full">
-              {loginReady ? (
-                embeddedWalletsEnabled ? (
-                  'Log in or connect wallet'
-                ) : (
-                  'Connect wallet'
-                )
-              ) : (
-                <Loader2 className="size-4 animate-spin" />
-              )}
-            </Button>
+                <Button onClick={handleLogin} disabled={!loginReady} size="lg" className="w-full">
+                  {loginReady ? (
+                    embeddedWalletsEnabled ? (
+                      'Log in or connect wallet'
+                    ) : (
+                      'Connect wallet'
+                    )
+                  ) : (
+                    <Loader2 className="size-4 animate-spin" />
+                  )}
+                </Button>
+              </>
+            )}
 
             <div className="flex items-center justify-between gap-3 border-t border-outline pt-4">
               <span className="text-sm text-rock/50">No invite code?</span>
