@@ -7,15 +7,35 @@
  * A saved price is held until the keeper echoes it, so the line doesn't jump
  * back between the save and the next poll.
  *
- * The wallet's resting limit orders are drawn here too, as read-only lines
- * under the position's: setPriceLines replaces every host line, so all of a
- * pane's lines have to go through one call.
+ * The wallet's resting limit orders are drawn here too, under the position's
+ * lines (setPriceLines replaces every host line, so all of a pane's lines go
+ * through one call). With order actions, × cancels an order and dragging a
+ * good-till-cancel order moves it; the line holds "Cancelling…" / "Moving…"
+ * until the feed drops the old order.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { ChartApi, PriceLine } from 'candleframe/chart';
 import { toast } from 'sonner';
 import type { ChartPosition, TriggerKind } from '@/features/chart/ui/PositionLines';
-import { buildOrderLines, type ChartOrder } from '@/features/chart/lib/order-lines';
+import {
+  buildOrderLines,
+  formatSize,
+  orderIdOfLine,
+  orderMoveProblem,
+  sideLabel,
+  type ChartOrder,
+  type OrderPending,
+} from '@/features/chart/lib/order-lines';
+
+/** What the chart can do to the wallet's resting orders. */
+export interface ChartOrderActions {
+  /** Cancels one order; resolves false if it wasn't sent. */
+  cancel: (orderId: string) => Promise<boolean>;
+  /** Re-places one order at `price` (cancel + place); resolves false if it wasn't moved. */
+  move: (orderId: string, price: number) => Promise<boolean>;
+  /** The current mark; orders must stay on their side of it. */
+  markPrice: () => number | null;
+}
 
 const LABEL: Record<TriggerKind, string> = { stop_loss: 'SL', take_profit: 'TP' };
 // Give up waiting for the keeper to echo a save after this long.
@@ -100,9 +120,29 @@ export function usePositionPriceLines(
   chart: ChartApi | null,
   position: ChartPosition | null,
   onTriggerChange?: (kind: TriggerKind, price: number | null) => Promise<boolean>,
-  orders: readonly ChartOrder[] = []
+  orders: readonly ChartOrder[] = [],
+  orderActions?: ChartOrderActions
 ) {
   const [pending, setPending] = useState<Pending | null>(null);
+  const [orderPending, setOrderPending] = useState<Record<string, OrderPending>>({});
+
+  // An order's action is done once the feed drops it (cancelled, or replaced
+  // by the moved order); give up after the same timeout as a leg save.
+  useEffect(() => {
+    const ids = Object.keys(orderPending);
+    if (ids.length === 0) return;
+    const live = new Set(orders.map(o => o.id));
+    if (ids.some(id => !live.has(id))) {
+      setOrderPending(prev => {
+        const next = { ...prev };
+        for (const id of Object.keys(next)) if (!live.has(id)) delete next[id];
+        return next;
+      });
+      return;
+    }
+    const timer = setTimeout(() => setOrderPending({}), PENDING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [orderPending, orders]);
 
   useEffect(() => {
     if (!pending || !position) return;
@@ -121,7 +161,11 @@ export function usePositionPriceLines(
 
   const editable = !!onTriggerChange && !pending;
   const linesKey = JSON.stringify([
-    ...buildOrderLines(orders, { buy: BUY, sell: SELL }),
+    ...buildOrderLines(
+      orders,
+      { buy: BUY, sell: SELL },
+      { editable: !!orderActions, pending: orderPending }
+    ),
     ...(position ? buildLines(position, pending, editable) : []),
   ]);
 
@@ -134,6 +178,10 @@ export function usePositionPriceLines(
   positionRef.current = position;
   const saveRef = useRef(onTriggerChange);
   saveRef.current = onTriggerChange;
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
+  const orderActionsRef = useRef(orderActions);
+  orderActionsRef.current = orderActions;
 
   useEffect(() => {
     if (!chart) return;
@@ -149,7 +197,42 @@ export function usePositionPriceLines(
       }
     };
 
+    const runOrder = async (orderId: string, step: OrderPending, run: () => Promise<boolean>) => {
+      setOrderPending(prev => ({ ...prev, [orderId]: step }));
+      let done = false;
+      try {
+        done = await run();
+      } finally {
+        if (!done) {
+          setOrderPending(prev => {
+            const next = { ...prev };
+            delete next[orderId];
+            return next;
+          });
+        }
+      }
+    };
+
     const offDrag = chart.subscribePriceLineDrag(event => {
+      const orderId = orderIdOfLine(event.id);
+      if (orderId !== null) {
+        const actions = orderActionsRef.current;
+        const order = ordersRef.current.find(o => o.id === orderId);
+        if (!actions || !order) return;
+        const problem = orderMoveProblem(order.side, event.price, actions.markPrice());
+        if (event.phase === 'start' || event.phase === 'move') {
+          return `${sideLabel(order.side)} ${problem ? '✕' : formatSize(order.size)}`;
+        }
+        if (event.phase !== 'end' || event.price === event.fromPrice) return;
+        if (problem) {
+          toast.error(problem);
+          return;
+        }
+        void runOrder(orderId, { action: 'move', price: event.price }, () =>
+          actions.move(orderId, event.price)
+        );
+        return;
+      }
       const pos = positionRef.current;
       if (!pos) return;
       const kind = event.mode === 'copy' ? kindAt(pos, event.price) : (event.id as TriggerKind);
@@ -171,6 +254,12 @@ export function usePositionPriceLines(
     });
     const offAction = chart.subscribePriceLineAction(event => {
       if (event.action !== 'close') return;
+      const orderId = orderIdOfLine(event.id);
+      if (orderId !== null) {
+        const actions = orderActionsRef.current;
+        if (actions) void runOrder(orderId, { action: 'cancel' }, () => actions.cancel(orderId));
+        return;
+      }
       if (event.id === 'stop_loss' || event.id === 'take_profit') void commit(event.id, null);
     });
     return () => {
