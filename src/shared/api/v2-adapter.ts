@@ -17,6 +17,7 @@ import type { Position } from '@/shared/hooks/usePositions';
 import type { MarginAccount } from '@/shared/hooks/useAccount';
 import type { TokenBalance } from './useSequencerApi';
 import { lotsQuoteToNative } from '@/shared/lib/harness-market';
+import { expiryToMs } from '@/shared/lib/order-expiry';
 
 // ── Orderbook ─────────────────────────────────────────────────────────
 // v2 snapshot delivers one entry per *order* (price + order_id + order detail).
@@ -280,6 +281,8 @@ export interface V2AccountEvent {
   orders?: Array<{
     order_id: string;
     market: string;
+    /** Unix seconds; 0 or absent = good-till-cancel. */
+    expiry_timestamp?: number | string;
     order: {
       owner?: string;
       price?: string;
@@ -287,6 +290,8 @@ export interface V2AccountEvent {
       side?: 'bid' | 'ask';
       ts_ms?: number | string;
       client_id?: string | number | null;
+      /** Unix seconds; 0 or absent = good-till-cancel. */
+      expiry_timestamp?: number | string;
     } | null;
   }>;
   // Per-asset token balances, mirrored verbatim from the harness's
@@ -342,7 +347,7 @@ export function mapV2AccountOrders(
         side: detail.side === 'bid' ? 'Buy' : ('Sell' as 'Buy' | 'Sell'),
         price: priceNative,
         quantity: sizeNative,
-        expiry: 0,
+        expiry: expiryToMs(detail.expiry_timestamp ?? row.expiry_timestamp),
         timestamp: typeof detail.ts_ms === 'number' ? detail.ts_ms : Number(detail.ts_ms ?? 0),
         base_mint: ctx.baseMint,
         quote_mint: ctx.quoteMint,
