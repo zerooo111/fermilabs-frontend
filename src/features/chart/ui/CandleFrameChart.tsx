@@ -37,6 +37,7 @@ import {
 } from '@/features/chart/lib/chart-settings';
 import type { ChartPosition, TriggerKind } from './PositionLines';
 import type { ChartOrder } from '@/features/chart/lib/order-lines';
+import type { ChartOrderActions } from '@/features/chart/model/usePositionPriceLines';
 
 export type { CandleFrameMarket } from './ChartPane';
 
@@ -89,6 +90,8 @@ interface CandleFrameChartProps {
   onTriggerChange?: (kind: TriggerKind, price: number | null) => Promise<boolean>;
   /** The wallet's resting limit orders in this market, drawn on every pane. */
   orders: readonly ChartOrder[];
+  /** Cancel / move for the order lines. Absent = order lines are read-only. */
+  orderActions?: ChartOrderActions;
   className?: string;
 }
 
@@ -103,6 +106,7 @@ function CandleFrameChartComponent({
   position,
   onTriggerChange,
   orders,
+  orderActions,
   className,
 }: CandleFrameChartProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -398,6 +402,7 @@ function CandleFrameChartComponent({
                   position={position}
                   onTriggerChange={onTriggerChange}
                   orders={orders}
+                  orderActions={orderActions}
                 />
               </div>
             ))}
