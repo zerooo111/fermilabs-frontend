@@ -397,4 +397,4 @@ Losses from MEV are preventable. Fermi uses application-controlled execution:
 - Nobody can front-run your order.
 - Nobody in the supply chain can leak your order before it executes.
 
-Fermi gives fair execution to all users. For more information, read [ALIEN: Fermi's points program](https://seldonfromfermi.substack.com/p/alien-fermis-points-program).
+Fermi gives fair execution to all users. For more information, read [ALIEN: Fermi's points program](https://fermilabs.xyz/research/alien-fermis-points-program/).
