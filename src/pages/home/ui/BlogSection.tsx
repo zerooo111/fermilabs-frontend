@@ -15,7 +15,7 @@ const BLOG_POSTS = [
     description:
       'Why deterministic, forward-in-time ordering lets a decentralized exchange match centralized latency.',
     date: 'Oct 17, 2026',
-    url: 'https://seldonfromfermi.substack.com/p/latency-in-decentralized-systems',
+    url: 'https://fermilabs.xyz/research/latency-in-decentralized-systems/',
     Drawing: LatencyDrawing,
   },
   {
@@ -23,7 +23,7 @@ const BLOG_POSTS = [
     description:
       'How Fermi matches perpetuals first in, first out, and settles only executed trades onchain.',
     date: 'Apr 14, 2026',
-    url: 'https://seldonfromfermi.substack.com/p/fermi-v1-designing-a-fifo-perps-exchange',
+    url: 'https://fermilabs.xyz/research/fermi-v1-designing-a-fifo-perps-exchange/',
     Drawing: FifoPerpsDrawing,
   },
   {
@@ -31,21 +31,21 @@ const BLOG_POSTS = [
     description:
       "The core internal timekeeping mechanism behind Continuum Chain's FIFO guarantees.",
     date: 'Mar 8, 2026',
-    url: 'https://seldonfromfermi.substack.com/p/verifiable-ordering-on-blockchains',
+    url: 'https://fermilabs.xyz/research/verifiable-ordering-on-blockchains/',
     Drawing: ProofOfSequenceDrawing,
   },
   {
     title: 'Continuum: The Blockchain for Trading',
     description: 'TradFi meets DeFi.',
     date: 'Mar 8, 2026',
-    url: 'https://seldonfromfermi.substack.com/p/continuum-the-blockchain-for-trading',
+    url: 'https://fermilabs.xyz/research/continuum-the-blockchain-for-trading/',
     Drawing: ContinuumDrawing,
   },
   {
     title: 'The Market Structure Wars',
     description: "What's the ideal way to match orders and execute trades?",
     date: 'Feb 19, 2026',
-    url: 'https://seldonfromfermi.substack.com/p/the-market-structure-wars',
+    url: 'https://fermilabs.xyz/research/the-market-structure-wars/',
     Drawing: MarketShareDrawing,
   },
   {
@@ -53,7 +53,7 @@ const BLOG_POSTS = [
     description:
       'How blockchains will achieve NASDAQ-like market microstructure without trusted intermediaries.',
     date: 'Feb 3, 2026',
-    url: 'https://seldonfromfermi.substack.com/p/the-blockchain-capital-markets-roadmap',
+    url: 'https://fermilabs.xyz/research/the-blockchain-capital-markets-roadmap/',
     Drawing: RoadmapDrawing,
   },
 ];
@@ -75,7 +75,7 @@ function Arrow() {
 }
 
 export default function BlogSection() {
-  // Featured plus a 2x2 grid; older posts live on Substack
+  // Featured plus a 2x2 grid; all articles are on fermilabs.xyz/research
   const [featured, ...rest] = BLOG_POSTS.slice(0, 5);
 
   return (
