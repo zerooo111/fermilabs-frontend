@@ -27,7 +27,7 @@ export function LandingFooter() {
               Discord
             </a>
             <a href={LINKS.BLOG} target="_blank" rel="noreferrer" className={LINK}>
-              Substack
+              Blog
             </a>
           </div>
         </div>
