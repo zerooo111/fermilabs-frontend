@@ -98,6 +98,7 @@ export interface Order {
   side: 'Buy' | 'Sell';
   price: number;
   quantity: number;
+  /** Unix ms (from the gateway's `expiry_timestamp` seconds); 0 = good-till-cancel. */
   expiry: number;
   timestamp: number;
   base_mint: string;

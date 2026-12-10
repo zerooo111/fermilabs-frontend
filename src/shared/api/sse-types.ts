@@ -144,6 +144,8 @@ export interface SSEOpenOrder {
   client_order_id: string;
   sequence: string;
   status: string;
+  /** Unix seconds; 0 or absent = good-till-cancel. */
+  expiry_timestamp?: number | string;
   // UI fields if provided
   price_ui?: number;
   qty_ui?: number;

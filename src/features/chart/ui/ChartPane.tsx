@@ -1,7 +1,7 @@
 /**
  * One chart in the perps chart grid: a bare CandleFrame engine with its feed,
- * saved layout, legend, loading / error states and the position's price
- * lines. The grid (CandleFrameChart) owns the toolbar and drawing rail and
+ * saved layout, legend, loading / error states and the position's and open
+ * orders' price lines. The grid (CandleFrameChart) owns the toolbar and drawing rail and
  * drives the active pane through the engine handle this reports.
  *
  * Changing market remounts the pane; interval / price source swap the feed.
@@ -41,6 +41,7 @@ import { ChartPaneOverlays } from './ChartPaneOverlays';
 import type { MagnetMode } from './ChartDrawingRail';
 import { DrawingToolbar } from './drawing-editor/DrawingToolbar';
 import type { ChartPosition, TriggerKind } from './PositionLines';
+import type { ChartOrder } from '@/features/chart/lib/order-lines';
 
 export interface CandleFrameMarket {
   uuid: string;
@@ -95,6 +96,8 @@ interface ChartPaneProps {
   settings: ChartSettings;
   position: ChartPosition | null;
   onTriggerChange?: (kind: TriggerKind, price: number | null) => Promise<boolean>;
+  /** The wallet's resting limit orders in this market, drawn as read-only lines. */
+  orders: readonly ChartOrder[];
 }
 
 const TOOLS = new Map(builtInDrawingTools.map(tool => [tool.type, tool]));
@@ -120,6 +123,7 @@ function ChartPaneComponent({
   settings,
   position,
   onTriggerChange,
+  orders,
 }: ChartPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<ChartApi | null>(null);
@@ -353,7 +357,7 @@ function ChartPaneComponent({
     chart.setTimeZone(resolveTimeZone(zone));
   }, [chart, settings.scales.timeZone]);
 
-  usePositionPriceLines(chart, position, onTriggerChange);
+  usePositionPriceLines(chart, position, onTriggerChange, orders);
 
   // ── Legend / overlays ─────────────────────────────────────────────────────
   const run = useCallback(

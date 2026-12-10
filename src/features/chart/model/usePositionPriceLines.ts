@@ -6,11 +6,16 @@
  *     position's favour it is a take profit, against it a stop loss
  * A saved price is held until the keeper echoes it, so the line doesn't jump
  * back between the save and the next poll.
+ *
+ * The wallet's resting limit orders are drawn here too, as read-only lines
+ * under the position's: setPriceLines replaces every host line, so all of a
+ * pane's lines have to go through one call.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { ChartApi, PriceLine } from 'candleframe/chart';
 import { toast } from '@/shared/ui/toast';
 import type { ChartPosition, TriggerKind } from '@/features/chart/ui/PositionLines';
+import { buildOrderLines, type ChartOrder } from '@/features/chart/lib/order-lines';
 
 const LABEL: Record<TriggerKind, string> = { stop_loss: 'SL', take_profit: 'TP' };
 // Give up waiting for the keeper to echo a save after this long.
@@ -94,7 +99,8 @@ function buildLines(pos: ChartPosition, pending: Pending | null, editable: boole
 export function usePositionPriceLines(
   chart: ChartApi | null,
   position: ChartPosition | null,
-  onTriggerChange?: (kind: TriggerKind, price: number | null) => Promise<boolean>
+  onTriggerChange?: (kind: TriggerKind, price: number | null) => Promise<boolean>,
+  orders: readonly ChartOrder[] = []
 ) {
   const [pending, setPending] = useState<Pending | null>(null);
 
@@ -114,7 +120,10 @@ export function usePositionPriceLines(
   }, [pending, position]);
 
   const editable = !!onTriggerChange && !pending;
-  const linesKey = JSON.stringify(position ? buildLines(position, pending, editable) : []);
+  const linesKey = JSON.stringify([
+    ...buildOrderLines(orders, { buy: BUY, sell: SELL }),
+    ...(position ? buildLines(position, pending, editable) : []),
+  ]);
 
   useEffect(() => {
     chart?.setPriceLines(JSON.parse(linesKey) as PriceLine[]);
