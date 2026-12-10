@@ -1,6 +1,9 @@
 /**
- * The connected wallet's resting limit orders as chart price lines: one
- * read-only line per order, coloured by side, tagged "Sell 0.415".
+ * The connected wallet's resting limit orders as chart price lines: one dotted
+ * line per order, coloured by side, tagged "Sell 0.415". When the chart can
+ * act on them, × cancels an order and dragging moves it (cancel + re-place,
+ * there is no modify); orders with an expiry can only be cancelled, since a
+ * re-placed order would be good-till-cancel.
  */
 import type { PriceLine } from 'candleframe/chart';
 import type { Order } from '@/shared/api/useSequencerApi';
@@ -13,7 +16,12 @@ export interface ChartOrder {
   price: number;
   /** Base units. */
   size: number;
+  /** Good-till-cancel (no expiry), so it can be moved. */
+  gtc: boolean;
 }
+
+/** An action sent for an order and not yet reflected by the feed. */
+export type OrderPending = { action: 'cancel' } | { action: 'move'; price: number };
 
 interface OrderMarket {
   uuid: string;
@@ -43,6 +51,7 @@ export function toChartOrders(
       side: o.side === 'Buy' ? ('buy' as const) : ('sell' as const),
       price: o.price / quoteScale,
       size: o.quantity / baseScale,
+      gtc: !(o.expiry > 0),
     }))
     .filter(o => Number.isFinite(o.price) && o.price > 0 && o.size > 0);
 }
@@ -56,21 +65,60 @@ export function nextExpiry(orders: readonly Order[], nowMs: number): number | nu
   return next;
 }
 
-export const orderLineId = (orderId: string) => `order:${orderId}`;
+const ORDER_LINE_PREFIX = 'order:';
+
+export const orderLineId = (orderId: string) => `${ORDER_LINE_PREFIX}${orderId}`;
+
+/** The order id behind a line id, or null for a position / SL / TP line. */
+export const orderIdOfLine = (lineId: string): string | null =>
+  lineId.startsWith(ORDER_LINE_PREFIX) ? lineId.slice(ORDER_LINE_PREFIX.length) : null;
+
+export const sideLabel = (side: ChartOrder['side']) => (side === 'buy' ? 'Buy' : 'Sell');
+
+export const formatSize = (size: number) =>
+  size.toLocaleString(undefined, { maximumFractionDigits: 4 });
+
+/**
+ * Why an order can't rest at `price`: a buy at or above the mark (a sell at or
+ * below it) would cross the book and fill straight away.
+ */
+export function orderMoveProblem(
+  side: ChartOrder['side'],
+  price: number,
+  markPrice: number | null
+): string | null {
+  if (!markPrice) return null;
+  if (side === 'buy' && price >= markPrice) return 'A buy order must stay below the mark price';
+  if (side === 'sell' && price <= markPrice) return 'A sell order must stay above the mark price';
+  return null;
+}
 
 export function buildOrderLines(
   orders: readonly ChartOrder[],
-  colors: { buy: string; sell: string }
+  colors: { buy: string; sell: string },
+  opts: {
+    /** Show × and drag handles (wallet connected and the chart can act). */
+    editable?: boolean;
+    pending?: Readonly<Record<string, OrderPending>>;
+  } = {}
 ): PriceLine[] {
-  return [...orders]
-    .sort((a, b) => b.price - a.price || a.id.localeCompare(b.id))
-    .map(o => ({
-      id: orderLineId(o.id),
-      price: o.price,
-      color: o.side === 'buy' ? colors.buy : colors.sell,
-      label: `${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.size.toLocaleString(undefined, {
-        maximumFractionDigits: 4,
-      })}`,
-      style: 'dotted' as const,
-    }));
+  const { editable = false, pending = {} } = opts;
+  return orders
+    .map(o => {
+      const p = pending[o.id];
+      return { o, p, price: p?.action === 'move' ? p.price : o.price };
+    })
+    .sort((a, b) => b.price - a.price || a.o.id.localeCompare(b.o.id))
+    .map(({ o, p, price }): PriceLine => {
+      const line: PriceLine = {
+        id: orderLineId(o.id),
+        price,
+        color: o.side === 'buy' ? colors.buy : colors.sell,
+        label: `${sideLabel(o.side)} ${formatSize(o.size)}`,
+        style: 'dotted',
+      };
+      if (p) return { ...line, quantity: p.action === 'cancel' ? 'Cancelling…' : 'Moving…' };
+      if (!editable) return line;
+      return { ...line, closable: true, ...(o.gtc ? { drag: 'move' as const } : {}) };
+    });
 }
