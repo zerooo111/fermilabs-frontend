@@ -35,7 +35,10 @@ import {
 } from '@/features/chart/lib/chart-document';
 import { createValueStore } from '@/features/chart/lib/value-store';
 import type { PerpsPriceSource, PerpsTimeframe } from '@/features/chart/lib/perps-chart';
-import { usePositionPriceLines } from '@/features/chart/model/usePositionPriceLines';
+import {
+  usePositionPriceLines,
+  type ChartOrderActions,
+} from '@/features/chart/model/usePositionPriceLines';
 import { ChartLegend, type LegendIndicator } from './ChartLegend';
 import { ChartPaneOverlays } from './ChartPaneOverlays';
 import type { MagnetMode } from './ChartDrawingRail';
@@ -98,6 +101,8 @@ interface ChartPaneProps {
   onTriggerChange?: (kind: TriggerKind, price: number | null) => Promise<boolean>;
   /** The wallet's resting limit orders in this market, drawn as read-only lines. */
   orders: readonly ChartOrder[];
+  /** Cancel / move for the order lines. Absent = order lines are read-only. */
+  orderActions?: ChartOrderActions;
 }
 
 const TOOLS = new Map(builtInDrawingTools.map(tool => [tool.type, tool]));
@@ -124,6 +129,7 @@ function ChartPaneComponent({
   position,
   onTriggerChange,
   orders,
+  orderActions,
 }: ChartPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<ChartApi | null>(null);
@@ -357,7 +363,7 @@ function ChartPaneComponent({
     chart.setTimeZone(resolveTimeZone(zone));
   }, [chart, settings.scales.timeZone]);
 
-  usePositionPriceLines(chart, position, onTriggerChange, orders);
+  usePositionPriceLines(chart, position, onTriggerChange, orders, orderActions);
 
   // ── Legend / overlays ─────────────────────────────────────────────────────
   const run = useCallback(

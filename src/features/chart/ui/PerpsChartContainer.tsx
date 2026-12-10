@@ -24,6 +24,7 @@ import { legTriggerPrice } from '@/features/trigger-orders/lib/display';
 import { priceLotsToUi } from '@/features/trigger-orders/lib/triggerLegs';
 import { useReplaceTriggerLegs } from '@/features/order-placement/lib/useReplaceTriggerLegs';
 import { useChartOrders } from '@/features/chart/model/useChartOrders';
+import { useChartOrderActions } from '@/features/chart/model/useChartOrderActions';
 import type { ChartPosition, TriggerKind } from '@/features/chart/ui/PositionLines';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useAtomValue } from 'jotai';
@@ -250,6 +251,9 @@ function PerpsChartContainerComponent() {
   }, []);
   useEffect(() => setLatestPrice(null), [selectedMarket?.uuid]);
 
+  // × on an order line cancels it; dragging moves it.
+  const orderActions = useChartOrderActions(chartOrders, chartMarket, markPrice);
+
   return (
     <div className="w-full h-full flex flex-col overflow-hidden">
       <ChartHeader
@@ -272,6 +276,7 @@ function PerpsChartContainerComponent() {
               position={chartPosition?.view ?? null}
               onTriggerChange={sltpAvailable ? handleTriggerChange : undefined}
               orders={chartOrders}
+              orderActions={orderActions}
             />
           ) : null}
         </ErrorBoundary>
