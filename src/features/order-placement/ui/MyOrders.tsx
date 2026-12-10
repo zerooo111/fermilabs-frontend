@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Button } from '@/shared/ui/button';
 import { Badge } from '@/shared/ui/badge';
 import { toast } from '@/shared/ui/toast';
+import { cn } from '@/lib/utils';
 import { useSelectedMarket } from '@/entities/market';
 import { orderReceiptsAtom } from '@/entities/order-receipt';
 import { OrderReceipt } from './OrderReceipt';
@@ -33,6 +34,8 @@ import {
 import { TriggerFacts } from '@/features/trigger-orders/ui/TriggerFacts';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { useNowMs } from '@/shared/hooks/useNowMs';
+import { formatExpiryRelative, formatExpiryUtc, isExpired } from '@/shared/lib/order-expiry';
 
 const fmtDate = (ms: number) =>
   new Date(ms).toLocaleString(undefined, {
@@ -68,6 +71,9 @@ export function MyOrders() {
       .filter(order => !cancellingOrders.has(String(order.order_id)))
       .sort((a, b) => Number(BigInt(a.order_id) - BigInt(b.order_id)));
   }, [userOrders, publicKey, selectedMarket?.uuid, cancellingOrders]);
+
+  // Ticks the relative expiry while any listed order has one.
+  const now = useNowMs(myOrders.some(order => order.expiry > 0));
 
   // Helper function to find receipt by order_id
   const getReceiptForOrder = (orderId: string) => {
@@ -221,18 +227,26 @@ export function MyOrders() {
             )}{' '}
             {selectedMarket?.quoteTokenName}
           </TableCell>
-          <TableCell className="font-mono">
-            {order.expiry > 0
-              ? new Date(order.expiry).toLocaleString(undefined, {
-                  year: 'numeric',
-                  month: '2-digit',
-                  day: '2-digit',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                  hour12: false,
-                })
-              : '-'}
+          <TableCell className="font-mono tabular-nums">
+            {order.expiry > 0 ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    className={cn(
+                      'cursor-help underline decoration-rock/30 decoration-dotted underline-offset-2',
+                      isExpired(order.expiry, now) && 'text-rock/50'
+                    )}
+                  >
+                    {formatExpiryRelative(order.expiry, now)}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="font-mono text-xs">
+                  {formatExpiryUtc(order.expiry)}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              '-'
+            )}
           </TableCell>
           <TableCell className="text-right">
             <div className="flex gap-1.5 justify-end">

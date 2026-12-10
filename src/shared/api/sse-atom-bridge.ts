@@ -16,6 +16,7 @@ import type {
   SSEPosition,
 } from './sse-types';
 import { nativeToUiNumber } from '@/shared/lib/harness-market';
+import { expiryToMs } from '@/shared/lib/order-expiry';
 
 export interface MarketContext {
   name: string;
@@ -134,7 +135,7 @@ export function mapOpenOrders(
         order.qty_ui !== undefined
           ? uiToNative(order.qty_ui, baseScale)
           : baseLotsToNative(order.base_lots, ctx.baseLotSize),
-      expiry: 0,
+      expiry: expiryToMs(order.expiry_timestamp),
       timestamp: Number(order.sequence),
       base_mint: ctx.baseMint,
       quote_mint: ctx.quoteMint,

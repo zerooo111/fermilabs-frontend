@@ -1,8 +1,8 @@
 /**
  * Perps chart container component
  * The market header plus the CandleFrame chart. The chart fetches its own
- * history (see fermi-feed.ts); this container supplies the market, live ticks
- * and the open position with its SL/TP legs.
+ * history (see fermi-feed.ts); this container supplies the market, live ticks,
+ * the open position with its SL/TP legs and the wallet's resting orders.
  */
 import { useState, useCallback, memo, useMemo, useEffect } from 'react';
 import type { Candle } from 'candleframe/core';
@@ -23,6 +23,7 @@ import {
 import { legTriggerPrice } from '@/features/trigger-orders/lib/display';
 import { priceLotsToUi } from '@/features/trigger-orders/lib/triggerLegs';
 import { useReplaceTriggerLegs } from '@/features/order-placement/lib/useReplaceTriggerLegs';
+import { useChartOrders } from '@/features/chart/model/useChartOrders';
 import type { ChartPosition, TriggerKind } from '@/features/chart/ui/PositionLines';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useAtomValue } from 'jotai';
@@ -126,6 +127,17 @@ function PerpsChartContainerComponent() {
     };
     return { view, marketIndex, legs };
   }, [positions, selectedMarket, triggerOrders]);
+
+  // The wallet's resting limit orders here, from the same feed as the Orders tab.
+  const chartOrders = useChartOrders(
+    selectedMarket
+      ? {
+          uuid: selectedMarket.uuid,
+          baseDecimals: selectedMarket.base_decimals,
+          quoteDecimals: selectedMarket.quote_decimals ?? QUOTE_DECIMALS,
+        }
+      : null
+  );
 
   // Dragging a line re-places the position's legs with the moved price, keeping
   // the other leg where it is (one OCO bracket, same as the TP/SL editor).
@@ -259,6 +271,7 @@ function PerpsChartContainerComponent() {
               onCandles={handleCandles}
               position={chartPosition?.view ?? null}
               onTriggerChange={sltpAvailable ? handleTriggerChange : undefined}
+              orders={chartOrders}
             />
           ) : null}
         </ErrorBoundary>
