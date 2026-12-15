@@ -8,8 +8,8 @@ import { PublicKey } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { useCallback, useRef } from 'react';
 import { useAtomValue } from 'jotai';
-import { useSelectedMarket } from '@/entities/market';
-import { serverConfigAtom } from '@/entities/server';
+import { marketsAtom, useSelectedMarket } from '@/entities/market';
+import { serverConfigAtom, SERVER_CONFIG_QUERY_KEY } from '@/entities/server';
 import { useOneClick } from '@/features/one-click';
 import { config, API_ROUTES, API_ROUTES_V2 } from '@/shared/config/constants';
 import {
@@ -28,7 +28,11 @@ import {
   uiPriceToLots,
   uiQuoteToLots,
 } from '@/shared/lib/mango-execution-queue';
-import { fetchFermiAccount, getMangoClientAndGroup } from '@/shared/lib/mango-client';
+import {
+  fetchFermiAccount,
+  getMangoClientAndGroup,
+  invalidateMangoGroup,
+} from '@/shared/lib/mango-client';
 import { buildCanonicalPerpRemainingAccounts } from '@/shared/lib/mango-canonical-accounts';
 import { useAccountMangoAccount } from '@/shared/hooks/useAccount';
 import { getWalletAuthToken } from '@/features/access-gate';
@@ -144,6 +148,16 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
+// The relay rejects an intent whose remaining accounts don't match the group's
+// current perp market list (`invalid_argument`, HTTP 400): the group we signed
+// with predates a market listing.
+export function isAccountShapeMismatch(detail: string): boolean {
+  return detail.toLowerCase().includes('account-shape mismatch');
+}
+
+export const STALE_MARKET_LIST_MESSAGE =
+  'The market list changed since this page loaded. It has been refreshed; please submit again.';
+
 function isDuplicateSequenceRelayError(detail: string): boolean {
   const normalized = detail.toLowerCase();
   return (
@@ -231,6 +245,7 @@ export function usePerps() {
   const { connection } = useConnection();
   const { selectedMarket } = useSelectedMarket();
   const serverConfig = useAtomValue(serverConfigAtom);
+  const markets = useAtomValue(marketsAtom);
   const queryClient = useQueryClient();
   const owner = publicKey?.toBase58() || '';
   const { pk: mangoAccountPk } = useAccountMangoAccount(owner || undefined);
@@ -248,6 +263,8 @@ export function usePerps() {
     mangoAccount: string;
     marketIndex: number;
     group: string;
+    /** The loaded group object the accounts were built from. */
+    groupRef: object;
     remainingAccounts: QueueAccountMeta[];
     fetchedAtMs: number;
   } | null>(null);
@@ -580,6 +597,16 @@ export function usePerps() {
       if (!mangoAccountPk) throw new Error('Fermi account missing; deposit margin first');
       const signer = signerPublicKey.toBase58();
 
+      // Every market the gateway lists must be in the group: its perp market
+      // list is signed into the order. Loading the group is cached, and it
+      // reloads from chain when a listed market is missing.
+      const listedMarketIndices = markets
+        .map(m => Number(m.uuid))
+        .filter(i => Number.isInteger(i) && i >= 0);
+      const { client, group } = await getMangoClientAndGroup(connection, serverConfig, {
+        requiredPerpMarketIndices: [marketIndex, ...listedMarketIndices],
+      });
+
       const cached = canonicalAccountsCacheRef.current;
       if (
         cached &&
@@ -587,6 +614,7 @@ export function usePerps() {
         cached.signer === signer &&
         cached.mangoAccount === mangoAccountPk &&
         cached.marketIndex === marketIndex &&
+        cached.groupRef === group &&
         Date.now() - cached.fetchedAtMs < MANGO_STATE_TTL_MS
       ) {
         return {
@@ -597,7 +625,6 @@ export function usePerps() {
       }
 
       const startedAt = performance.now();
-      const { client, group } = await getMangoClientAndGroup(connection, serverConfig);
       const mangoAccount = await fetchFermiAccount(
         client,
         connection,
@@ -627,12 +654,13 @@ export function usePerps() {
         signer,
         mangoAccount: mangoAccountPk,
         marketIndex,
+        groupRef: group,
         ...result,
         fetchedAtMs: Date.now(),
       };
       return result;
     },
-    [connection, logPerf, mangoAccountPk, owner, publicKey, serverConfig, signerPublicKey]
+    [connection, logPerf, mangoAccountPk, markets, owner, publicKey, serverConfig, signerPublicKey]
   );
 
   const resolveExecutionMarketParams = useCallback(
@@ -933,6 +961,14 @@ export function usePerps() {
           if (detail.toLowerCase().includes('already been processed')) {
             relayResponse = { data: { tx_signature: null } };
             break;
+          }
+          if (isAccountShapeMismatch(detail)) {
+            // Signed with a stale group. Drop it so the next order reloads
+            // the market list from chain; a retry needs a fresh signature.
+            invalidateMangoGroup();
+            canonicalAccountsCacheRef.current = null;
+            void queryClient.invalidateQueries({ queryKey: SERVER_CONFIG_QUERY_KEY });
+            throw new Error(STALE_MARKET_LIST_MESSAGE);
           }
           const shouldRetry =
             attempt < RELAY_DUPLICATE_SEQUENCE_RETRIES && isDuplicateSequenceRelayError(detail);
