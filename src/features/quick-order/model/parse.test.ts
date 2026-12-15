@@ -91,6 +91,49 @@ describe('parseQuickOrder symbols', () => {
   });
 });
 
+describe('parseQuickOrder RWA symbols', () => {
+  // The live market list after the r9 cutover (indices 0–8).
+  const LIVE: QuickOrderMarket[] = [
+    { id: '0', symbol: 'SOL-PERP', base: 'SOL' },
+    { id: '1', symbol: 'ETH-PERP', base: 'ETH' },
+    { id: '2', symbol: 'BTC-PERP', base: 'BTC' },
+    { id: '3', symbol: 'NVDA-PERP', base: 'NVDA' },
+    { id: '4', symbol: 'ANT-PERP', base: 'ANT' },
+    { id: '5', symbol: 'SKHYNIX-PERP', base: 'SKHYNIX' },
+    { id: '6', symbol: 'SPCX-PERP', base: 'SPCX' },
+    { id: '7', symbol: 'GOOGL-PERP', base: 'GOOGL' },
+    { id: '8', symbol: 'AAPL-PERP', base: 'AAPL' },
+  ];
+  const baseOf = (input: string) => {
+    const [leg] = parseQuickOrder(input, LIVE).legs;
+    if (!leg.ok) throw new Error(`expected "${input}" to parse: ${leg.error}`);
+    return leg.leg.market.base;
+  };
+
+  it('reads tickers, with or without the suffix', () => {
+    for (const base of ['NVDA', 'ANT', 'SKHYNIX', 'SPCX', 'GOOGL', 'AAPL']) {
+      expect(baseOf(`long 0.5 ${base}`)).toBe(base);
+      expect(baseOf(`short 0.5 ${base.toLowerCase()}-perp`)).toBe(base);
+    }
+  });
+
+  it('reads company names', () => {
+    expect(baseOf('long 1 nvidia')).toBe('NVDA');
+    expect(baseOf('long 1 Anthropic')).toBe('ANT');
+    expect(baseOf('long 1 sk hynix')).toBe('SKHYNIX');
+    expect(baseOf('long 1 hynix')).toBe('SKHYNIX');
+    expect(baseOf('long 1 spacex')).toBe('SPCX');
+    expect(baseOf('long 1 google')).toBe('GOOGL');
+    expect(baseOf('long 1 goog')).toBe('GOOGL');
+    expect(baseOf('long 1 apple')).toBe('AAPL');
+  });
+
+  it('keeps the crypto markets reachable', () => {
+    expect(baseOf('long 1 sol')).toBe('SOL');
+    expect(baseOf('long 1 bitcoin')).toBe('BTC');
+  });
+});
+
 describe('parseQuickOrder commands', () => {
   it('is empty for blank input', () => {
     expect(parse('')).toEqual({ legs: [], error: null, valid: false });

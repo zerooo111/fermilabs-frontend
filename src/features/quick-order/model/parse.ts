@@ -64,6 +64,16 @@ const SYMBOL_ALIASES: Record<string, string> = {
   WETH: 'ETH',
   WBTC: 'BTC',
   JUPITER: 'JUP',
+  // RWA perps: the company for the ticker. Spaces are dropped before lookup,
+  // so "sk hynix" already reads as SKHYNIX.
+  NVIDIA: 'NVDA',
+  ANTHROPIC: 'ANT',
+  HYNIX: 'SKHYNIX',
+  SPACEX: 'SPCX',
+  ALPHABET: 'GOOGL',
+  GOOGLE: 'GOOGL',
+  GOOG: 'GOOGL',
+  APPLE: 'AAPL',
 };
 
 // A comma between digits in a group of three is a thousands separator

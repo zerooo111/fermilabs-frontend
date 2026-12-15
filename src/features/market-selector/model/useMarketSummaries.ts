@@ -18,13 +18,17 @@ import { quoteLotsToUi } from '@/shared/lib/mango-sdk-conversions';
 import { fetchPerpsCandles, processPerpsCandleData } from '@/features/chart/lib/perps-chart';
 import { marketRiskLimits } from '@/features/order-placement/lib/useOrderForm';
 import { serverConfigAtom } from '@/entities/server';
-import { marketNameToSlug, type Market } from '@/entities/market';
+import { marketListing, marketNameToSlug, type Market } from '@/entities/market';
 
 export interface MarketSummary {
   id: string;
   /** Display name, e.g. "SOL-PERP". */
   symbol: string;
   base: string;
+  /** Company name for RWA markets ("NVIDIA"); null for crypto. */
+  displayName: string | null;
+  /** Extra line for an ambiguous name ("KRX 000660, in USD"). */
+  displaySubtitle: string | null;
   maxLeverage: number;
   markPrice: number | null;
   oraclePrice: number | null;
@@ -118,11 +122,14 @@ export function useMarketSummaries(markets: Market[], enabled: boolean) {
       const risk = serverConfig?.markets.find(
         m => m.market_index === parseInt(market.uuid, 10)
       )?.risk;
+      const listing = marketListing(market.name);
 
       return {
         id: market.uuid,
         symbol: marketNameToSlug(market.name),
         base: marketNameToSlug(market.name).split(/[-/]/)[0],
+        displayName: listing?.displayName ?? null,
+        displaySubtitle: listing?.subtitle ?? null,
         maxLeverage: marketRiskLimits(risk).maxLeverage,
         markPrice,
         oraclePrice: metrics?.oracle_price_ui || null,
