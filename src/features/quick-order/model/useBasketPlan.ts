@@ -15,6 +15,7 @@ import { accountMetricsAtom } from '@/shared/api/sse-atoms';
 import { calculatePerpMargin } from '@/shared/lib/margin-calculator';
 import { uiBaseToLots } from '@/shared/lib/mango-execution-queue';
 import { serverConfigAtom } from '@/entities/server';
+import { useMarketTradingStates, intakeBlockedReason } from '@/entities/market';
 import { useFeeStatus } from '@/features/fee-credit';
 import { marketRiskLimits } from '@/features/order-placement/lib/useOrderForm';
 import { useOneClick } from '@/features/one-click';
@@ -76,6 +77,7 @@ export function useBasketPlan(legs: QuickOrderLeg[], markets: QuickOrderMarketIn
   const accountMetrics = useAtomValue(accountMetricsAtom);
   const feeStatus = useFeeStatus();
   const { intentSigner } = useOneClick();
+  const tradingStates = useMarketTradingStates();
 
   const feeInsufficient = !!publicKey && feeStatus.isSuccess && !feeStatus.data?.ok;
   const freeCollateral = accountMetrics?.free_collateral_snapshot ?? 0;
@@ -95,6 +97,20 @@ export function useBasketPlan(legs: QuickOrderLeg[], markets: QuickOrderMarketIn
           marginRequired: 0,
           maxLeverage,
           problem: `${leg.market.base} is no longer listed`,
+        };
+      }
+
+      // Intake paused or not launched: the relayer would refuse the leg.
+      const status = tradingStates[leg.market.id]?.status;
+      if (status && intakeBlockedReason(status)) {
+        return {
+          leg,
+          markPrice: info.markPrice,
+          notional: 0,
+          marginRequired: 0,
+          maxLeverage,
+          problem:
+            status === 'dark' ? `${info.base} opens soon` : `Trading is paused on ${info.base}`,
         };
       }
 
@@ -172,6 +188,7 @@ export function useBasketPlan(legs: QuickOrderLeg[], markets: QuickOrderMarketIn
     legs,
     markets,
     serverConfig,
+    tradingStates,
     publicKey,
     freeCollateral,
     feeInsufficient,
