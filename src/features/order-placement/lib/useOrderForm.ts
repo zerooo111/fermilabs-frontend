@@ -64,7 +64,10 @@ export function marketRiskLimits(risk: ServerConfigMarket['risk'] | undefined) {
   const initLiab = Number(risk?.init_base_liab_weight);
   const longMax = initAsset < 1 ? 1 / (1 - initAsset) : NaN;
   const shortMax = initLiab > 1 ? 1 / (initLiab - 1) : NaN;
-  const max = Math.floor(Math.min(longMax, shortMax) + 1e-6);
+  // The weights are f32 on chain: 0.90 arrives as 0.8999999762, which makes
+  // 9.9999976x. A relative tolerance well above f32 error (~1e-7 per weight,
+  // amplified up to ~1e-5 at 100x) keeps that at 10x.
+  const max = Math.floor(Math.min(longMax, shortMax) * (1 + 1e-4));
   const maintAsset = Number(risk?.maint_base_asset_weight);
   const maintLiab = Number(risk?.maint_base_liab_weight);
   return {
