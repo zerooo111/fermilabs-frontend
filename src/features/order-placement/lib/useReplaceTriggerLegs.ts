@@ -7,6 +7,8 @@
  */
 import { useCallback } from 'react';
 import { usePerps } from './usePerps';
+import { toast } from '@/shared/ui/toast';
+import { useMarketTradingStates, intakeBlockedReason } from '@/entities/market';
 import type { TriggerOrder } from '@/features/trigger-orders/model/useTriggerOrders';
 import { TRIGGER_EXPIRY_SECS, TRIGGER_SLIPPAGE_BPS } from '@/features/trigger-orders/lib/display';
 
@@ -22,6 +24,7 @@ export interface ReplaceTriggerLegsParams {
 
 export function useReplaceTriggerLegs() {
   const { placeTriggerLegs, cancelTriggerLegs } = usePerps();
+  const tradingStates = useMarketTradingStates();
 
   return useCallback(
     async ({
@@ -32,6 +35,15 @@ export function useReplaceTriggerLegs() {
       takeProfit,
     }: ReplaceTriggerLegsParams): Promise<boolean> => {
       const placing = !!stopLoss || !!takeProfit;
+      // New legs go through the relayer, which refuses intents while the
+      // market's intake is paused. Removing legs only talks to the keeper,
+      // so that stays available.
+      const status = tradingStates[String(marketIndex)]?.status;
+      const blocked = placing && status ? intakeBlockedReason(status) : null;
+      if (blocked) {
+        toast.error(blocked);
+        return false;
+      }
       // New legs first, then drop the old ones by id: a failed placement
       // leaves the old protection in place rather than none.
       if (placing) {
@@ -55,6 +67,6 @@ export function useReplaceTriggerLegs() {
       }
       return true;
     },
-    [placeTriggerLegs, cancelTriggerLegs]
+    [placeTriggerLegs, cancelTriggerLegs, tradingStates]
   );
 }

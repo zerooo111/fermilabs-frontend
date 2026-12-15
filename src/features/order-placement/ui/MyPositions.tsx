@@ -13,6 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { NumberInput } from '@/shared/ui/number-input';
 import { Loader2, Share2 } from 'lucide-react';
 import { useSelectedMarket, marketsAtom } from '@/entities/market/model';
+import { useMarketTradingStates, viewOf, UNKNOWN_TRADING_STATE } from '@/entities/market';
 import { usePositions } from '@/shared/hooks/usePositions';
 import { usePerps } from '@/features/order-placement/lib/usePerps';
 import { OrderSide } from '@/features/order-placement/lib/PerpLimitOrderIntent';
@@ -25,6 +26,7 @@ import {
 } from '@/features/trigger-orders/model/useTriggerOrders';
 import { legTriggerPrice, toNative } from '@/features/trigger-orders/lib/display';
 import { PositionTriggerEditor } from './PositionTriggerEditor';
+import { toast } from '@/shared/ui/toast';
 import { priceTick } from '@/features/order-placement/lib/ticks';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PnlShareDialog, type ShareablePosition } from '@/features/pnl-share';
@@ -57,6 +59,10 @@ export function MyPositions() {
   const markets = useAtomValue(marketsAtom);
   const { data: positions, isLoading } = usePositions({ owner: publicKey?.toBase58() || '' });
   const { closePosition, cancelTriggerLegs } = usePerps();
+  // Closing is an order: refused on chain while the market's intake is paused.
+  const tradingStates = useMarketTradingStates();
+  const intakeOf = (marketId: unknown) =>
+    viewOf(tradingStates[String(marketId)] ?? UNKNOWN_TRADING_STATE);
   const { data: triggerOrders } = useTriggerOrders();
   const sltpAvailable = useTriggerOrdersEnabled();
   const [closingPositionKey, setClosingPositionKey] = useState<string | null>(null);
@@ -109,6 +115,11 @@ export function MyPositions() {
 
   const handleSubmitClose = async () => {
     if (!closeDraft) return;
+    const blocked = intakeOf(closeDraft.marketIndex).blockedReason;
+    if (blocked) {
+      toast.error(blocked);
+      return;
+    }
 
     setClosingPositionKey(closeDraft.positionKey);
     try {
@@ -227,6 +238,7 @@ export function MyPositions() {
       const positionKey = buildPositionKey(position, index);
       const isClosePopoverOpen = closeDraft?.positionKey === positionKey;
       const isClosing = closingPositionKey === positionKey;
+      const intake = intakeOf(position.market_id);
       const activeCloseDraft = isClosePopoverOpen ? closeDraft : null;
 
       // Use decimals from the position's market data
@@ -316,7 +328,8 @@ export function MyPositions() {
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={Boolean(closingPositionKey && !isClosing)}
+                    disabled={Boolean(closingPositionKey && !isClosing) || intake.intakeBlocked}
+                    title={intake.blockedReason ?? undefined}
                   >
                     {isClosing ? (
                       <>
