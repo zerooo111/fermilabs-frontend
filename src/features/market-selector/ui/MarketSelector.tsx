@@ -27,6 +27,7 @@ import { CaretDown, CaretUp, MagnifyingGlass, Star } from '@phosphor-icons/react
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
+  marketListing,
   marketNameToSlug,
   marketsAtom,
   MarketKind,
@@ -157,7 +158,12 @@ function MarketSelectorBase({
     const filtered = summaries.filter(
       s =>
         (tab === 'all' || favorites.includes(s.id)) &&
-        (!q || s.symbol.includes(q) || s.base.includes(q))
+        (!q ||
+          s.symbol.includes(q) ||
+          s.base.includes(q) ||
+          // "nvidia", "sk hynix", "000660"
+          (s.displayName && s.displayName.toUpperCase().includes(q)) ||
+          (s.displaySubtitle && s.displaySubtitle.toUpperCase().includes(q)))
     );
     const dir = sort.desc ? -1 : 1;
     return filtered.sort((a, b) => {
@@ -245,6 +251,7 @@ function MarketSelectorBase({
   const selectedName = markets.find(m => m.uuid === selectedMarketId)?.name;
   const triggerLabel =
     selected?.base ?? (selectedName && marketNameToSlug(selectedName).split(/[-/]/)[0]);
+  const triggerListing = marketListing(selectedName);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange} presentation="auto">
@@ -265,6 +272,18 @@ function MarketSelectorBase({
             <span className="text-lg font-medium whitespace-nowrap">
               {triggerLabel ?? 'Select market'}
             </span>
+            {triggerListing && (
+              <span
+                className="hidden max-w-40 truncate text-sm whitespace-nowrap text-rock/60 sm:inline"
+                title={
+                  triggerListing.subtitle
+                    ? `${triggerListing.displayName} · ${triggerListing.subtitle}`
+                    : triggerListing.displayName
+                }
+              >
+                {triggerListing.displayName}
+              </span>
+            )}
             {selected && (
               <span className="border border-outline px-1 font-mono text-xs leading-4 text-rock/80">
                 {selected.maxLeverage}×
@@ -486,6 +505,19 @@ const MarketRow = memo(function MarketRow({
           >
             {row.base}
           </span>
+          {row.displayName && (
+            <span
+              className="hidden truncate text-xs whitespace-nowrap text-rock/50 md:inline"
+              title={
+                row.displaySubtitle ? `${row.displayName} · ${row.displaySubtitle}` : undefined
+              }
+            >
+              {row.displayName}
+              {row.displaySubtitle && (
+                <span className="hidden text-rock/40 lg:inline"> · {row.displaySubtitle}</span>
+              )}
+            </span>
+          )}
           <span className="hidden border border-outline px-1 font-mono text-[11px] leading-4 text-rock/70 sm:inline">
             {row.maxLeverage}×
           </span>
