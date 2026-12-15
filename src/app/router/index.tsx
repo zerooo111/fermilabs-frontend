@@ -16,6 +16,7 @@ import {
   LazyPointsDashboardPage,
 } from './LazyRoutes';
 import { isAppHost, redirectOffLanding } from './domains';
+import { Canonical } from './Canonical';
 import { GateScopeSync, gateScopeOf } from '@/features/access-gate';
 import { AnnouncementBar } from '@/features/points/ui/AnnouncementBar';
 // The format module, not the feature index: keeps the points UI out of the main bundle.
@@ -40,6 +41,7 @@ export const AppRouter = () => {
   return (
     <BrowserRouter>
       <GateScopeSync />
+      <Canonical />
       <Announcement />
       <Routes>
         {/* app.fermi.trade has no landing page */}

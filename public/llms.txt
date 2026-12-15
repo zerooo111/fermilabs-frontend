@@ -1,0 +1,44 @@
+# Fermi Trade
+
+> Fermi Trade is a non-custodial, fully onchain perpetual futures exchange on Solana with a central limit order book and first-in, first-out (FIFO) order sequencing. Traders keep custody of their collateral and sign their own orders; placement, cancels, matching, risk checks, funding and liquidation all run in the onchain program. Built by Fermi Labs (https://fermilabs.xyz).
+
+Key facts:
+
+- Markets: SOL-PERP, ETH-PERP and BTC-PERP, all against USD.
+- Fees: 0.06% taker, 0.03% maker rebate, the same on every market, with no tiers.
+- Margin: cross-collateral. Spot deposits (USDC, SOL, ETH, BTC and others) back positions across all markets from one account.
+- Ordering: transactions are sequenced by Proof of Sequence (POSq), which orders encrypted transactions over VDF ticks before they are revealed, then pass a per-market commit/reveal queue onchain, so the book is filled strictly by price, then time.
+- Speed: an optimistic read layer shows orders and fills in milliseconds while Solana finality follows.
+
+## Use Fermi Trade
+
+- [Trade perps](https://app.fermi.trade/perps): the trading app
+- [FLP vaults](https://app.fermi.trade/vaults): deposit USDC into the vault that market-makes Fermi's markets
+- [ALIEN points](https://fermi.trade/points): the points program
+- [Points program rules](https://fermi.trade/points/docs)
+
+## Documentation
+
+- [Docs](https://docs.fermi.trade/): protocol documentation and integration reference
+- [Overview](https://docs.fermi.trade/overview/)
+- [Getting started](https://docs.fermi.trade/getting-started/)
+- [Fees](https://docs.fermi.trade/fees/)
+- [Market specs](https://docs.fermi.trade/market-specs/)
+- [FIFO order book](https://docs.fermi.trade/fifo-orderbook/)
+- [POSq sequencing](https://docs.fermi.trade/posq-sequencing/)
+- [Liquidation](https://docs.fermi.trade/liquidation/)
+- [FLP vaults](https://docs.fermi.trade/flp-vaults/)
+- [SDK](https://docs.fermi.trade/sdk/)
+- [FAQ](https://docs.fermi.trade/faq/)
+
+## Research
+
+- [Fermi Labs research](https://fermilabs.xyz/research/): all articles, also as Markdown (see https://fermilabs.xyz/llms.txt)
+- [Fermi v1: Designing a FIFO perps exchange on Solana](https://fermilabs.xyz/research/fermi-v1-designing-a-fifo-perps-exchange/)
+- [Verifiable ordering on blockchains: Proof of Sequence](https://fermilabs.xyz/research/verifiable-ordering-on-blockchains/)
+- [Introducing FLP vaults](https://fermilabs.xyz/research/introducing-flp-vaults/)
+- [ALIEN: Fermi's points program](https://fermilabs.xyz/research/alien-fermis-points-program/)
+
+## Other
+
+- [X / Twitter](https://x.com/FermiLabs)
