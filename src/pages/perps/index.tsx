@@ -22,6 +22,7 @@ import { useOrderbookStream } from '@/shared/hooks/useOrderbookStream';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { TerminalDock } from '@/features/layout';
 import { QuickOrderPalette } from '@/features/quick-order';
+import { useMarketTradingStatePoller } from '@/features/market-status';
 
 // Memoize static components that don't depend on frequently changing props
 const MemoizedOrderbook = memo(Orderbook);
@@ -40,6 +41,8 @@ function PerpsPage() {
   const { selectMarket, selectedMarketId, loadMarkets } = useSelectedMarket();
   useSSEStream();
   useOrderbookStream();
+  // Intake paused / opening soon / underlying session, read from chain for every market.
+  useMarketTradingStatePoller();
   const markets = useAtomValue(marketsAtom);
   // Dockable layout is desktop-only; phones keep the stacked flow below.
   const isDesktop = useMediaQuery('(min-width: 1024px)');
