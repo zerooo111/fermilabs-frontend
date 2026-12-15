@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#001409" />
-    <title>Fermi Trade</title>
+    <title>Fermi Trade - Perpetuals on Solana with a fair FIFO order book</title>
     <meta
       name="description"
       content="Perpetuals on Solana with instant finality. A fair FIFO orderbook: no mempool, no MEV, no front-running."
@@ -35,6 +35,42 @@
     />
     <meta name="twitter:image" content="https://fermi.trade/og.jpg" />
     <meta name="twitter:image:alt" content="Fermi Trade: Instant finality. Capital efficient." />
+
+    <!-- Structured data for search engines and AI assistants. The page itself
+         renders in JavaScript, so this and the <noscript> summary in <body>
+         are what crawlers that don't run JS can read. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://fermilabs.xyz/#organization",
+            "name": "Fermi Labs",
+            "url": "https://fermilabs.xyz",
+            "logo": "https://fermilabs.xyz/logo-48.png",
+            "sameAs": ["https://x.com/FermiLabs", "https://fermilabs.xyz", "https://docs.fermi.trade"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://fermi.trade/#website",
+            "name": "Fermi Trade",
+            "url": "https://fermi.trade/",
+            "publisher": { "@id": "https://fermilabs.xyz/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://fermi.trade/#app",
+            "name": "Fermi Trade",
+            "url": "https://app.fermi.trade/perps",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web",
+            "description": "A non-custodial, fully onchain perpetual futures exchange on Solana with a central limit order book and FIFO order sequencing. SOL, ETH and BTC perps; 0.06% taker fee and 0.03% maker rebate.",
+            "publisher": { "@id": "https://fermilabs.xyz/#organization" }
+          }
+        ]
+      }
+    </script>
 
     <!-- Favicons -->
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -144,6 +180,35 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- What crawlers that don't run JavaScript see; also the fallback with JS off. -->
+    <noscript>
+      <style>.boot-splash { display: none; }</style>
+      <main style="max-width: 40rem; margin: 0 auto; padding: 3rem 1.25rem; color: #f8f7e7; font: 16px/1.6 system-ui, sans-serif">
+        <h1>Fermi Trade: perpetuals on Solana with a fair FIFO order book</h1>
+        <p>
+          Fermi Trade is a non-custodial, fully onchain perpetual futures exchange on Solana. Traders keep
+          custody of their collateral and sign their own orders; placement, cancels, matching, risk checks,
+          funding and liquidation all run in the onchain program.
+        </p>
+        <ul>
+          <li>Markets: SOL-PERP, ETH-PERP and BTC-PERP.</li>
+          <li>Fees: 0.06% taker, 0.03% maker rebate, the same on every market.</li>
+          <li>Cross-margin: USDC, SOL, ETH and BTC deposits back positions across all markets.</li>
+          <li>
+            Fair ordering: Proof of Sequence orders encrypted transactions before they are revealed, and the
+            book fills strictly by price, then time. No mempool to front-run.
+          </li>
+        </ul>
+        <p>
+          <a href="https://app.fermi.trade/perps" style="color: #fde68a">Trade</a> ·
+          <a href="https://app.fermi.trade/vaults" style="color: #fde68a">FLP vaults</a> ·
+          <a href="/points" style="color: #fde68a">ALIEN points</a> ·
+          <a href="https://docs.fermi.trade/" style="color: #fde68a">Docs</a> ·
+          <a href="https://fermilabs.xyz/research/" style="color: #fde68a">Research</a>
+        </p>
+        <p>Fermi Trade needs JavaScript to run.</p>
+      </main>
+    </noscript>
     <div id="boot-splash" class="boot-splash" aria-hidden="true">
       <div class="boot-splash__content">
         <canvas id="boot-ufo" class="boot-splash__ufo" width="96" height="72"></canvas>
