@@ -29,6 +29,8 @@ const MemoizedPerpsChartContainer = memo(PerpsChartContainer);
 const MemoizedTradeTicket = memo(TradeTicket);
 const MemoizedPortfolioTabs = memo(PortfolioTabs);
 
+const MARKETS_REFRESH_MS = 60 * 1000;
+
 function PerpsPage() {
   const navigate = useNavigate();
   const params = useParams();
@@ -78,6 +80,17 @@ function PerpsPage() {
 
     loadAndSetMarketOnFirstRender(params.id);
   }, [loadMarkets, params.id, selectMarket]);
+
+  // Pick up markets listed while the page is open. loadMarkets only updates
+  // the atom when the list actually changed.
+  const loadMarketsRef = useRef(loadMarkets);
+  loadMarketsRef.current = loadMarkets;
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadMarketsRef.current();
+    }, MARKETS_REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Update URL when selected market changes - but only after initial load
   useEffect(() => {
