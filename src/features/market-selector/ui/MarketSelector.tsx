@@ -26,7 +26,12 @@ import { useAtom, useAtomValue } from 'jotai';
 import { CaretDown, CaretUp, MagnifyingGlass, Star } from '@phosphor-icons/react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { marketNameToSlug, marketsAtom, MarketKind } from '@/entities/market';
+import {
+  marketNameToSlug,
+  marketsAtom,
+  MarketKind,
+  useMarketTradingStates,
+} from '@/entities/market';
 import { useMarketSummaries, type MarketSummary } from '../model/useMarketSummaries';
 import { favoriteMarketIdsAtom } from '../model/favorites';
 import { TokenLogo } from '@/shared/ui/token-logo';
@@ -132,6 +137,12 @@ function MarketSelectorBase({
     desc: true,
   });
   const [favorites, setFavorites] = useAtom(favoriteMarketIdsAtom);
+  // Listed but not launched yet (on-chain intake paused + reduce-only).
+  const tradingStates = useMarketTradingStates();
+  const isOpeningSoon = useCallback(
+    (id: string) => tradingStates[id]?.status === 'dark',
+    [tradingStates]
+  );
   // Reads and moves the list's highlight without re-rendering on every hover.
   const [list] = useState(() => createCommandController());
   const contentRef = useRef<HTMLDivElement>(null);
@@ -182,10 +193,11 @@ function MarketSelectorBase({
 
   const pick = useCallback(
     (id: string) => {
+      if (isOpeningSoon(id)) return;
       onMarketSelect(id);
       handleOpenChange(false);
     },
-    [onMarketSelect, handleOpenChange]
+    [onMarketSelect, handleOpenChange, isOpeningSoon]
   );
 
   // ⌘/ opens the selector from anywhere on the page, and closes it again from
@@ -377,6 +389,7 @@ function MarketSelectorBase({
                       key={row.id}
                       row={row}
                       current={row.id === selectedMarketId}
+                      openingSoon={isOpeningSoon(row.id)}
                       favorite={favorites.includes(row.id)}
                       onToggleFavorite={toggleFavorite}
                     />
@@ -420,6 +433,8 @@ function MarketSelectorBase({
 interface MarketRowProps {
   row: MarketSummary;
   current: boolean;
+  /** Listed, not launched: shown but not selectable. */
+  openingSoon: boolean;
   favorite: boolean;
   onToggleFavorite: (id: string) => void;
 }
@@ -428,6 +443,7 @@ interface MarketRowProps {
 const MarketRow = memo(function MarketRow({
   row,
   current,
+  openingSoon,
   favorite,
   onToggleFavorite,
 }: MarketRowProps) {
@@ -440,6 +456,7 @@ const MarketRow = memo(function MarketRow({
       value={row.id}
       label={row.base}
       onSelect={onRowSelect}
+      disabled={openingSoon}
       render={<tr />}
       className="h-10 transition-colors data-highlighted:bg-rock/5"
     >
@@ -472,6 +489,11 @@ const MarketRow = memo(function MarketRow({
           <span className="hidden border border-outline px-1 font-mono text-[11px] leading-4 text-rock/70 sm:inline">
             {row.maxLeverage}×
           </span>
+          {openingSoon && (
+            <span className="border border-amber-200/40 px-1 text-[11px] leading-4 whitespace-nowrap text-amber-200">
+              Opening soon
+            </span>
+          )}
         </div>
       </td>
       <td className="px-2 text-right font-mono sm:px-3">{fmtPrice(row.markPrice)}</td>

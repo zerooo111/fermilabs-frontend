@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
 import { MarketSelector } from '@/features/market-selector';
+import { MarketSessionBadge } from '@/features/market-status';
 import { cn } from '@/lib/utils';
 import { useSelectedMarket } from '@/entities/market';
 import { useAtomValue } from 'jotai';
@@ -52,13 +53,14 @@ function ChartHeaderComponent({ selectedMarketId, onMarketSelect, latestPrice }:
 
   return (
     <div className="flex h-10 items-center divide-x divide-outline justify-between border-b border-outline">
-      <div>
+      <div className="flex h-full items-center">
         <MarketSelector
           isLoading={false}
           selectedMarketId={selectedMarketId ?? null}
           onMarketSelect={onMarketSelect}
           marketKind="perp"
         />
+        <MarketSessionBadge market={selectedMarket} />
       </div>
       <div className="flex items-center overflow-x-auto flex-1 h-full divide-x divide-outline">
         {/* Mark Price */}

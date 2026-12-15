@@ -29,6 +29,7 @@ import { OneClickToggle, useOneClick } from '@/features/one-click';
 import { TriggerFacts } from '@/features/trigger-orders/ui/TriggerFacts';
 import { useTriggerOrdersEnabled } from '@/features/trigger-orders/model/useTriggerOrders';
 import { accountHealthPct, healthTone } from '@/shared/lib/account-health';
+import { IntakeBlockedNotice } from '@/features/market-status';
 import type { OrderSide } from '@/features/order-placement/lib/PerpLimitOrderIntent';
 import {
   marketBaseDecimals,
@@ -379,7 +380,8 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
     (f.isMarketOrder || f.priceValue > 0) &&
     !f.isSubmitting &&
     !f.feeInsufficient &&
-    !wouldReject;
+    !wouldReject &&
+    !f.tradingState.intakeBlocked;
 
   const oneClickOn = !!useOneClick().intentSigner;
   const sltpAvailable = useTriggerOrdersEnabled();
@@ -726,6 +728,7 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
       ) : (
         <>
           <OneClickToggle />
+          <IntakeBlockedNotice marketId={market?.uuid} />
           <button
             type="button"
             disabled={!canSubmit}

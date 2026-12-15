@@ -10,7 +10,12 @@ import { toast } from '@/shared/ui/toast';
 
 import { MarginMode, OrderSide } from '@/features/order-placement/lib/PerpLimitOrderIntent';
 import { getTokenDecimals } from '@/shared/lib/token-decimals';
-import { useSelectedMarket, sltpValuesAtom, portfolioActiveTabAtom } from '@/entities/market';
+import {
+  useSelectedMarket,
+  sltpValuesAtom,
+  portfolioActiveTabAtom,
+  useMarketTradingState,
+} from '@/entities/market';
 import { useFeeStatus, feeCreditDialogOpenAtom } from '@/features/fee-credit';
 import { usePerps } from '@/features/order-placement/lib/usePerps';
 import { useSimulate } from '@/features/order-placement/lib/useSimulate';
@@ -98,6 +103,8 @@ export function useOrderForm() {
   const accessOwner = useAccessOwner();
   const setGateOpen = useSetAtom(gateOpenAtom);
   const { selectedMarket } = useSelectedMarket();
+  // Intake paused or not launched: the relayer would refuse the order.
+  const tradingState = useMarketTradingState(selectedMarket?.uuid);
   const { openPosition, openMarketPosition, placeTriggerLegs } = usePerps();
   const sltpAvailable = useTriggerOrdersEnabled();
   const setSLTPValues = useSetAtom(sltpValuesAtom);
@@ -258,6 +265,10 @@ export function useOrderForm() {
   };
 
   const handleOpenPosition = async (side: OrderSide) => {
+    if (tradingState.blockedReason) {
+      toast.error(tradingState.blockedReason);
+      return;
+    }
     // SL/TP are trigger legs (reduce-only IOCs held by the trigger-orders
     // keeper). They wait as "pending" until the entry fills, so they go out
     // right after it, for market and limit entries alike.
@@ -365,5 +376,6 @@ export function useOrderForm() {
     handleInputChange,
     handleOpenPosition,
     sltpError,
+    tradingState,
   };
 }

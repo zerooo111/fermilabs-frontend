@@ -3,11 +3,13 @@
  * modify instruction, so a move cancels the order and places a new limit order
  * with the same side and remaining size at the new price. The cancel goes
  * first so the two never rest together (and never both reserve margin); if the
- * new order then fails, the user is told the old one is gone.
+ * new order then fails, the user is told the old one is gone. While the
+ * market's intake is paused there are no actions: the lines are read-only.
  */
 import { useMemo, useRef } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { toast } from '@/shared/ui/toast';
+import { useMarketTradingState } from '@/entities/market';
 import { usePerps } from '@/features/order-placement/lib/usePerps';
 import type { ChartOrder } from '@/features/chart/lib/order-lines';
 import type { ChartOrderActions } from './usePositionPriceLines';
@@ -30,9 +32,11 @@ export function useChartOrderActions(
   const connected = !!publicKey;
   const uuid = market?.uuid;
   const tickSize = market?.tickSize;
+  // Intake paused: cancels and moves would be refused, so the lines go read-only.
+  const { intakeBlocked } = useMarketTradingState(uuid);
 
   return useMemo(() => {
-    if (!connected || uuid === undefined || !tickSize) return undefined;
+    if (!connected || uuid === undefined || !tickSize || intakeBlocked) return undefined;
     const decimals = Math.max(0, Math.ceil(-Math.log10(tickSize) - 1e-9));
 
     const cancel = async (orderId: string) =>
@@ -59,5 +63,5 @@ export function useChartOrderActions(
     };
 
     return { cancel, move, markPrice: () => markRef.current };
-  }, [connected, uuid, tickSize]);
+  }, [connected, uuid, tickSize, intakeBlocked]);
 }
