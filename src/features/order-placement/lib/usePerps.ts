@@ -34,6 +34,10 @@ import {
   invalidateMangoGroup,
 } from '@/shared/lib/mango-client';
 import { buildCanonicalPerpRemainingAccounts } from '@/shared/lib/mango-canonical-accounts';
+import {
+  isNoFreePerpSlotError,
+  NO_FREE_PERP_SLOT_MESSAGE,
+} from '@/features/order-placement/lib/rwaOrderRules';
 import { useAccountMangoAccount } from '@/shared/hooks/useAccount';
 import { getWalletAuthToken } from '@/features/access-gate';
 import {
@@ -195,6 +199,10 @@ function formatRelaySubmitError(error: unknown): string {
       parts.push(`Deposit address: ${depositAddress}.`);
     }
     return parts.join(' ');
+  }
+
+  if (isNoFreePerpSlotError(detail)) {
+    return NO_FREE_PERP_SLOT_MESSAGE;
   }
 
   if (detail === 'base fee too low') {

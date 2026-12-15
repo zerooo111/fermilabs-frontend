@@ -42,6 +42,7 @@ import {
   sliderStep,
   stepFieldValue,
 } from '@/features/order-placement/lib/ticks';
+import { useOrderEntryRules } from '@/features/order-placement/lib/useOrderEntryRules';
 
 const FEE_RATE = '0.01%';
 const SLIPPAGE_PRESETS = ['0.1', '0.25', '0.5', '1'];
@@ -373,6 +374,13 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
     : null;
   const healthShown = healthAfter ?? healthNow;
   const wouldReject = isBuy ? f.buyWouldReject : f.sellWouldReject;
+  const rules = useOrderEntryRules({
+    side,
+    sizeValue: f.sizeValue,
+    priceValue: f.priceValue,
+    isMarketOrder: f.isMarketOrder,
+    orderReduceOnly: f.formState.reduceOnly,
+  });
 
   const canSubmit =
     !!f.publicKey &&
@@ -381,7 +389,8 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
     !f.isSubmitting &&
     !f.feeInsufficient &&
     !wouldReject &&
-    !f.tradingState.intakeBlocked;
+    !f.tradingState.intakeBlocked &&
+    !rules.blocked;
 
   const oneClickOn = !!useOneClick().intentSigner;
   const sltpAvailable = useTriggerOrdersEnabled();
@@ -681,6 +690,9 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
       {/* Problems the simulator found, right above the button they affect */}
       {(rejects.length > 0 ||
         warnings.length > 0 ||
+        rules.bandWarning ||
+        (f.publicKey && rules.slotProblem) ||
+        rules.reduceOnlyProblem ||
         f.feeInsufficient ||
         f.feeHealth === 'warn') && (
         <div className="flex flex-col gap-1.5 text-xs">
@@ -696,6 +708,37 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
               {w}
             </p>
           ))}
+          {rules.reduceOnlyProblem && (
+            <p className="flex items-start gap-1.5 text-danger">
+              <XCircle size={14} className="mt-px shrink-0" />
+              {rules.reduceOnlyProblem}
+            </p>
+          )}
+          {f.publicKey && rules.slotProblem && (
+            <div className="flex flex-col gap-1.5 text-danger">
+              <p className="flex items-start gap-1.5">
+                <XCircle size={14} className="mt-px shrink-0" />
+                {rules.slotProblem}
+              </p>
+              {rules.canExpand && (
+                <button
+                  type="button"
+                  disabled={rules.expanding}
+                  onClick={rules.expand}
+                  className="flex h-8 items-center justify-center gap-2 border border-outline text-xs font-semibold text-rock transition-colors hover:border-rock/40 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {rules.expanding && <CircleNotch size={12} className="animate-spin" />}
+                  {rules.expanding ? 'Expanding account…' : 'Expand account'}
+                </button>
+              )}
+            </div>
+          )}
+          {rules.bandWarning && (
+            <p className="flex items-start gap-1.5 text-amber-200">
+              <Warning size={14} className="mt-px shrink-0" />
+              {rules.bandWarning}
+            </p>
+          )}
           {f.publicKey && (f.feeInsufficient || f.feeHealth === 'warn') && (
             <p
               className={cn(
