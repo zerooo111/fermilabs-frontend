@@ -18,7 +18,11 @@ export function useServerConfig() {
   const query = useQuery<ServerConfig>({
     queryKey: SERVER_CONFIG_QUERY_KEY,
     queryFn: fetchServerConfig,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
+    // Markets get listed while pages are open; the group reload in
+    // mango-client keys off this list, so keep it fresh.
+    refetchInterval: 60 * 1000,
+    refetchOnWindowFocus: true,
     retry: 3,
   });
 
