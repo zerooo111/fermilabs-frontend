@@ -23,7 +23,14 @@ import { warmSimulate } from '@/features/order-placement/lib/simulateApi';
 import { useMarketStats } from '@/shared/hooks/useMarketStats';
 import { accountMetricsAtom } from '@/shared/api/sse-atoms';
 import { gateOpenAtom, useAccessOwner } from '@/features/access-gate';
-import { serverConfigAtom, type ServerConfigMarket } from '@/entities/server';
+import {
+  serverConfigAtom,
+  useMarginTier,
+  type MarginTier,
+  type ServerConfigMarket,
+  type ServerConfigMarketRisk,
+  type ServerMarginPolicy,
+} from '@/entities/server';
 import { useTriggerOrdersEnabled } from '@/features/trigger-orders/model/useTriggerOrders';
 import { TRIGGER_EXPIRY_SECS, TRIGGER_SLIPPAGE_BPS } from '@/features/trigger-orders/lib/display';
 
@@ -52,6 +59,25 @@ export const marketBaseDecimals = (selectedMarket: any): number =>
       selectedMarket?.base_decimals ??
       getTokenDecimals(selectedMarket?.baseTokenName)
   );
+
+/**
+ * The weight block a margin tier uses for a market. /config's margin_policy
+ * names the field each tier reads ("risk" for standard, "risk_whitelisted" for
+ * the whitelisted tier); fall back to "risk" when the policy block is missing
+ * (older harnesses) or names a field this market does not carry.
+ */
+export function marketRiskForTier(
+  market: ServerConfigMarket | undefined,
+  policy: ServerMarginPolicy | undefined,
+  tier: MarginTier
+): ServerConfigMarketRisk | undefined {
+  const byKey: Record<string, ServerConfigMarketRisk | undefined> = {
+    risk: market?.risk,
+    risk_whitelisted: market?.risk_whitelisted,
+  };
+  const key = policy?.tiers?.[tier]?.market_risk_key;
+  return (key ? byKey[key] : undefined) ?? market?.risk;
+}
 
 /**
  * Max leverage and maintenance weights for a market, from the on-chain init
@@ -118,14 +144,19 @@ export function useOrderForm() {
   const feeHealth = feeStatus.health;
   const feeInsufficient = !!publicKey && feeStatus.isSuccess && !feeStatus.data?.ok;
   const serverConfig = useAtomValue(serverConfigAtom);
+  const marginTier = useMarginTier();
 
   const marketIndexForRisk = selectedMarket ? parseInt(selectedMarket.uuid, 10) : null;
   const riskLimits = useMemo(
     () =>
       marketRiskLimits(
-        serverConfig?.markets.find(m => m.market_index === marketIndexForRisk)?.risk
+        marketRiskForTier(
+          serverConfig?.markets.find(m => m.market_index === marketIndexForRisk),
+          serverConfig?.margin_policy,
+          marginTier
+        )
       ),
-    [serverConfig, marketIndexForRisk]
+    [serverConfig, marketIndexForRisk, marginTier]
   );
   // The backend always sizes margin at the market max, so there is no leverage
   // to choose: effective leverage is just position size over margin
