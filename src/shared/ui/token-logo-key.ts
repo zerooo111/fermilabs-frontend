@@ -27,7 +27,7 @@ const ALIASES: Record<string, LogoKey> = {
   GOOG: 'GOOGL',
   APPLE: 'AAPL',
   SPACEX: 'SPCX',
-  ANTGROUP: 'ANT',
+  ANTHROPIC: 'ANT',
   HYNIX: 'SKHYNIX',
   '000660': 'SKHYNIX',
 };
