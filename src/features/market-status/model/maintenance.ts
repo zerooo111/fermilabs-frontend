@@ -13,7 +13,7 @@ export const MAINTENANCE_WINDOW = {
   id: '2026-12-16-rwa-cutover',
   /** Shown from deploy until `end`. */
   end: Date.parse('2026-12-16T17:00:00Z'),
-  message: 'Trading pauses about 16:00–17:00 UTC for a market upgrade.',
+  message: 'Trading may pause briefly for a market upgrade.',
 } as const;
 
 export function isMaintenanceAnnounced(nowMs: number): boolean {
