@@ -63,13 +63,35 @@ type SortKey =
   | 'volume24hUsd'
   | 'openInterestUsd';
 
+// The market column takes the spare width. Number columns hold a minimum, so
+// they sit still while values load in and tick.
 const COLUMNS: Array<{ key: SortKey; label: string; className: string }> = [
-  { key: 'symbol', label: 'Market', className: 'text-left' },
-  { key: 'markPrice', label: 'Last price', className: 'text-right' },
-  { key: 'change24hPct', label: '24h change', className: 'text-right' },
-  { key: 'funding24h', label: '24h funding', className: 'text-right hidden md:table-cell' },
-  { key: 'volume24hUsd', label: '24h volume', className: 'text-right hidden sm:table-cell' },
-  { key: 'openInterestUsd', label: 'Open interest', className: 'text-right hidden md:table-cell' },
+  { key: 'symbol', label: 'Market', className: 'w-full text-left' },
+  {
+    key: 'markPrice',
+    label: 'Last price',
+    className: 'min-w-[5.75rem] text-right sm:min-w-[6.25rem]',
+  },
+  {
+    key: 'change24hPct',
+    label: '24h change',
+    className: 'min-w-[4.875rem] text-right sm:min-w-[5.375rem] lg:min-w-[11.125rem]',
+  },
+  {
+    key: 'funding24h',
+    label: '24h funding',
+    className: 'min-w-[5.75rem] text-right hidden md:table-cell',
+  },
+  {
+    key: 'volume24hUsd',
+    label: '24h volume',
+    className: 'min-w-[6.25rem] text-right hidden sm:table-cell',
+  },
+  {
+    key: 'openInterestUsd',
+    label: 'Open interest',
+    className: 'min-w-24 text-right hidden md:table-cell',
+  },
 ];
 
 function fmtPrice(value: number | null): string {
@@ -115,7 +137,7 @@ const CONTENT_CLASS = cn(
   dialogCentre,
   dialogMotion,
   sheetLayout,
-  'flex flex-col outline-none data-[presentation=dialog]:w-[min(56rem,calc(100vw-2rem))]'
+  'flex flex-col outline-none data-[presentation=dialog]:w-[min(60rem,calc(100vw-2rem))]'
 );
 
 function MarketSelectorBase({
@@ -149,7 +171,7 @@ function MarketSelectorBase({
   const contentRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { summaries } = useMarketSummaries(markets, open);
+  const { summaries, isLoading: statsLoading } = useMarketSummaries(markets, open);
   const selected = summaries.find(s => s.id === selectedMarketId);
   const disabled = isLoading || markets.length === 0;
 
@@ -396,31 +418,37 @@ function MarketSelectorBase({
                     ))}
                     <th
                       scope="col"
-                      className="hidden h-8 px-3 text-right font-normal lg:table-cell"
+                      className="hidden h-8 min-w-[6.5rem] px-3 text-right font-normal lg:table-cell"
                     >
                       24h trend
                     </th>
                   </tr>
                 </thead>
                 <CommandList aria-label="Markets" render={<tbody />}>
-                  {rows.map(row => (
-                    <MarketRow
-                      key={row.id}
-                      row={row}
-                      current={row.id === selectedMarketId}
-                      openingSoon={isOpeningSoon(row.id)}
-                      favorite={favorites.includes(row.id)}
-                      onToggleFavorite={toggleFavorite}
-                    />
-                  ))}
+                  {/* Until the stats arrive the order is not known. Placeholders
+                      hold the rows' space, so nothing jumps or reorders after. */}
+                  {statsLoading
+                    ? rows.map(row => <PlaceholderRow key={row.id} />)
+                    : rows.map(row => (
+                        <MarketRow
+                          key={row.id}
+                          row={row}
+                          current={row.id === selectedMarketId}
+                          openingSoon={isOpeningSoon(row.id)}
+                          favorite={favorites.includes(row.id)}
+                          onToggleFavorite={toggleFavorite}
+                        />
+                      ))}
                 </CommandList>
               </table>
 
               {/* Always in the page as a live region; it holds text only while nothing matches. */}
               <CommandEmpty className="py-10 text-sm text-rock/50">
-                {tab === 'favorites' && !query
-                  ? 'No favourites yet. Star a market to pin it here.'
-                  : `No markets match “${query}”.`}
+                {rows.length > 0
+                  ? null
+                  : tab === 'favorites' && !query
+                    ? 'No favourites yet. Star a market to pin it here.'
+                    : `No markets match “${query}”.`}
               </CommandEmpty>
             </TabsPanel>
           </Tabs>
@@ -446,6 +474,21 @@ function MarketSelectorBase({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Stands in for a market while the first stats load. Same height as a row. */
+function PlaceholderRow() {
+  return (
+    <tr aria-hidden className="h-12">
+      <td colSpan={COLUMNS.length + 1} className="px-2 sm:px-3">
+        <div className="flex animate-pulse items-center gap-2">
+          <span className="ml-[22px] size-5 rounded-full bg-rock/10" />
+          <span className="h-3 w-24 bg-rock/10" />
+          <span className="ml-auto h-3 w-16 bg-rock/10" />
+        </div>
+      </td>
+    </tr>
   );
 }
 
@@ -477,7 +520,7 @@ const MarketRow = memo(function MarketRow({
       onSelect={onRowSelect}
       disabled={openingSoon}
       render={<tr />}
-      className="h-10 transition-colors data-highlighted:bg-rock/5"
+      className="h-12 transition-colors data-highlighted:bg-rock/5"
     >
       <td className="px-2 sm:px-3">
         <div className="flex items-center gap-2">
@@ -496,39 +539,45 @@ const MarketRow = memo(function MarketRow({
           >
             <Star size={14} weight={favorite ? 'fill' : 'regular'} />
           </button>
-          <TokenLogo symbol={row.base} size={18} />
-          <span
-            className={cn(
-              'font-medium whitespace-nowrap',
-              current ? 'text-amber-200' : 'text-rock'
+          <TokenLogo symbol={row.base} size={20} />
+          <div className="flex-1">
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  'font-medium whitespace-nowrap',
+                  current ? 'text-amber-200' : 'text-rock'
+                )}
+              >
+                {row.base}
+              </span>
+              <span className="hidden border border-outline px-1 font-mono text-[11px] leading-4 text-rock/70 sm:inline">
+                {row.maxLeverage}×
+              </span>
+            </div>
+            {/* Status and full name on their own line. `w-0 min-w-full` keeps the
+                line out of the column's width: long text is cut short, it never
+                widens the table. */}
+            {(openingSoon || row.displayName) && (
+              <div
+                className="w-0 min-w-full truncate text-xs leading-4 text-rock/50"
+                title={
+                  [row.displayName, row.displaySubtitle].filter(Boolean).join(' · ') || undefined
+                }
+              >
+                {openingSoon && <span className="text-amber-200">Opening soon</span>}
+                {openingSoon && row.displayName && ' · '}
+                {row.displayName}
+                {row.displaySubtitle && (
+                  <span className="text-rock/40"> · {row.displaySubtitle}</span>
+                )}
+              </div>
             )}
-          >
-            {row.base}
-          </span>
-          {row.displayName && (
-            <span
-              className="hidden truncate text-xs whitespace-nowrap text-rock/50 md:inline"
-              title={
-                row.displaySubtitle ? `${row.displayName} · ${row.displaySubtitle}` : undefined
-              }
-            >
-              {row.displayName}
-              {row.displaySubtitle && (
-                <span className="hidden text-rock/40 lg:inline"> · {row.displaySubtitle}</span>
-              )}
-            </span>
-          )}
-          <span className="hidden border border-outline px-1 font-mono text-[11px] leading-4 text-rock/70 sm:inline">
-            {row.maxLeverage}×
-          </span>
-          {openingSoon && (
-            <span className="border border-amber-200/40 px-1 text-[11px] leading-4 whitespace-nowrap text-amber-200">
-              Opening soon
-            </span>
-          )}
+          </div>
         </div>
       </td>
-      <td className="px-2 text-right font-mono sm:px-3">{fmtPrice(row.markPrice)}</td>
+      <td className="px-2 text-right font-mono whitespace-nowrap sm:px-3">
+        {fmtPrice(row.markPrice)}
+      </td>
       <td className={cn('px-2 text-right font-mono whitespace-nowrap sm:px-3', changeTone)}>
         {change === null || row.change24hPct === null ? (
           '—'
@@ -543,13 +592,13 @@ const MarketRow = memo(function MarketRow({
           </>
         )}
       </td>
-      <td className="hidden px-3 text-right font-mono text-rock/80 md:table-cell">
+      <td className="hidden px-3 text-right font-mono whitespace-nowrap text-rock/80 md:table-cell">
         {row.funding24h === null ? '—' : `${row.funding24h.toFixed(4)}%`}
       </td>
-      <td className="hidden px-3 text-right font-mono text-rock/80 sm:table-cell">
+      <td className="hidden px-3 text-right font-mono whitespace-nowrap text-rock/80 sm:table-cell">
         {fmtUsd(row.volume24hUsd)}
       </td>
-      <td className="hidden px-3 text-right font-mono text-rock/80 md:table-cell">
+      <td className="hidden px-3 text-right font-mono whitespace-nowrap text-rock/80 md:table-cell">
         {fmtUsd(row.openInterestUsd)}
       </td>
       <td className="hidden px-3 lg:table-cell">
