@@ -120,6 +120,7 @@ export function ServerSelector() {
 
   return (
     <Select
+      items={serversWithLatency.map(server => ({ value: server.url, label: server.label }))}
       value={selectedServer.url}
       onValueChange={value => {
         const server = serversWithLatency.find(s => s.url === value);
@@ -127,7 +128,6 @@ export function ServerSelector() {
           setSelectedServer(server);
         }
       }}
-      f
     >
       <SelectTrigger className="w-[250px]">
         <SelectValue>

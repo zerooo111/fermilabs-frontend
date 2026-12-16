@@ -6,11 +6,16 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 
 import { MarginMode, OrderSide } from '@/features/order-placement/lib/PerpLimitOrderIntent';
 import { getTokenDecimals } from '@/shared/lib/token-decimals';
-import { useSelectedMarket, sltpValuesAtom, portfolioActiveTabAtom } from '@/entities/market';
+import {
+  useSelectedMarket,
+  sltpValuesAtom,
+  portfolioActiveTabAtom,
+  useMarketTradingState,
+} from '@/entities/market';
 import { useFeeStatus, feeCreditDialogOpenAtom } from '@/features/fee-credit';
 import { usePerps } from '@/features/order-placement/lib/usePerps';
 import { useSimulate } from '@/features/order-placement/lib/useSimulate';
@@ -59,7 +64,10 @@ export function marketRiskLimits(risk: ServerConfigMarket['risk'] | undefined) {
   const initLiab = Number(risk?.init_base_liab_weight);
   const longMax = initAsset < 1 ? 1 / (1 - initAsset) : NaN;
   const shortMax = initLiab > 1 ? 1 / (initLiab - 1) : NaN;
-  const max = Math.floor(Math.min(longMax, shortMax) + 1e-6);
+  // The weights are f32 on chain: 0.90 arrives as 0.8999999762, which makes
+  // 9.9999976x. A relative tolerance well above f32 error (~1e-7 per weight,
+  // amplified up to ~1e-5 at 100x) keeps that at 10x.
+  const max = Math.floor(Math.min(longMax, shortMax) * (1 + 1e-4));
   const maintAsset = Number(risk?.maint_base_asset_weight);
   const maintLiab = Number(risk?.maint_base_liab_weight);
   return {
@@ -98,6 +106,8 @@ export function useOrderForm() {
   const accessOwner = useAccessOwner();
   const setGateOpen = useSetAtom(gateOpenAtom);
   const { selectedMarket } = useSelectedMarket();
+  // Intake paused or not launched: the relayer would refuse the order.
+  const tradingState = useMarketTradingState(selectedMarket?.uuid);
   const { openPosition, openMarketPosition, placeTriggerLegs } = usePerps();
   const sltpAvailable = useTriggerOrdersEnabled();
   const setSLTPValues = useSetAtom(sltpValuesAtom);
@@ -258,6 +268,10 @@ export function useOrderForm() {
   };
 
   const handleOpenPosition = async (side: OrderSide) => {
+    if (tradingState.blockedReason) {
+      toast.error(tradingState.blockedReason);
+      return;
+    }
     // SL/TP are trigger legs (reduce-only IOCs held by the trigger-orders
     // keeper). They wait as "pending" until the entry fills, so they go out
     // right after it, for market and limit entries alike.
@@ -365,5 +379,6 @@ export function useOrderForm() {
     handleInputChange,
     handleOpenPosition,
     sltpError,
+    tradingState,
   };
 }

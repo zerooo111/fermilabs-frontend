@@ -4,7 +4,7 @@
  * the gateway once a claim settles.
  */
 import axios from 'axios';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { Button } from '@/shared/ui/button';
 import type { PointsEntry, PointsEpoch } from '../../api/pointsClient';
 import { useClaimPoints } from '../../model/usePoints';

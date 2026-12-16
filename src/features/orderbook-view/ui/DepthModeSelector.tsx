@@ -7,7 +7,11 @@ export function DepthModeSelector() {
   const [depthMode, setDepthMode] = useAtom(orderbookDepthModeAtom);
 
   return (
-    <Select value={depthMode} onValueChange={value => setDepthMode(value as OrderbookDepthMode)}>
+    <Select
+      items={DEPTH_MODE_OPTIONS}
+      value={depthMode}
+      onValueChange={value => setDepthMode(value as OrderbookDepthMode)}
+    >
       <SelectTrigger
         size="sm"
         aria-label="Depth view"

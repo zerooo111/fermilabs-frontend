@@ -8,6 +8,8 @@ import { Server } from '@/types';
 export interface ServerConfigMarket {
   market_index: number;
   name: string;
+  /** PerpMarket account; the gateway sends it, older configs may not. */
+  perp_market?: string;
   execution_queue: {
     address: string;
     capacity?: number;

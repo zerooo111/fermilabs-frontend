@@ -22,7 +22,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import bs58 from 'bs58';
 
 import { privyIdentityToken } from '@/entities/wallet';

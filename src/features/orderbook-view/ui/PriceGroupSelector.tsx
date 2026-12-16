@@ -2,11 +2,17 @@ import { useAtom } from 'jotai';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { PRICE_GROUP_OPTIONS, priceGroupAtom } from '../model/orderbook';
 
+const ITEMS = PRICE_GROUP_OPTIONS.map(option => ({
+  value: option.value.toString(),
+  label: option.label,
+}));
+
 export function PriceGroupSelector() {
   const [priceGroup, setPriceGroup] = useAtom(priceGroupAtom);
 
   return (
     <Select
+      items={ITEMS}
       value={priceGroup.toString()}
       onValueChange={value => setPriceGroup(Number(value) as typeof priceGroup)}
     >

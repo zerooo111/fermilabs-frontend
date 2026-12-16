@@ -5,7 +5,7 @@
  * background settings and font size with its labels, or in their own group
  * when the tool has none.
  */
-import { memo, useRef, useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import type { DrawingSetting } from 'candleframe/core';
 import { Slider } from '@/shared/ui/slider';
 import { cn } from '@/lib/utils';
@@ -27,16 +27,9 @@ const FILL_KEYS = new Set(['background', 'backgroundColor', 'bandFill']);
 const LABEL_SECTIONS = new Set(['Labels', 'Text']);
 
 function FillOpacityField({ value, onCommit }: { value: number; onCommit: (v: number) => void }) {
-  // Local while the pointer drags; one commit when it lets go. Keys commit
-  // each step directly (Radix reports their commit before the change).
-  const [drag, setDrag] = useState<number | null>(null);
-  const dragging = useRef<number | null>(null);
-  const shown = drag ?? value;
-  const commit = (next: number) => {
-    dragging.current = null;
-    setDrag(null);
-    if (next !== value) onCommit(next);
-  };
+  // Local while a drag or a held key is moving it; one commit when it ends.
+  const [draft, setDraft] = useState<number | null>(null);
+  const shown = draft ?? value;
   return (
     <div className={SETTING_ROW}>
       <span className="shrink-0">Fill opacity</span>
@@ -47,16 +40,14 @@ function FillOpacityField({ value, onCommit }: { value: number; onCommit: (v: nu
           max={FILL_OPACITY_RANGE.max}
           step={0.01}
           value={[shown]}
-          onPointerDown={() => (dragging.current = value)}
-          onValueChange={([v]) => {
-            if (dragging.current === null) return;
-            dragging.current = v;
-            setDrag(v);
+          onValueChange={([v]) => setDraft(v)}
+          onValueCommit={([v]) => {
+            setDraft(null);
+            if (v !== value) onCommit(v);
           }}
-          onValueCommit={([v]) => commit(v)}
-          // Ends a drag Radix reports no commit for, such as one back to its start.
-          onLostPointerCapture={() => dragging.current !== null && commit(dragging.current)}
-          className="[&_[data-slot=slider-thumb]]:size-3"
+          // A drag that ends where it began reports no commit.
+          onLostPointerCapture={() => setDraft(null)}
+          className="[--slider-thumb:0.75rem]"
         />
         <span className="w-9 shrink-0 text-right font-mono text-[11px] text-rock">
           {Math.round(shown * 100)}%

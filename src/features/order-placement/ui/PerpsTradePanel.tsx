@@ -22,11 +22,16 @@ import { usePerps } from '@/features/order-placement/lib/usePerps';
 import { useSimulate } from '@/features/order-placement/lib/useSimulate';
 import { warmSimulate } from '@/features/order-placement/lib/simulateApi';
 import { calculatePerpMargin } from '@/shared/lib/margin-calculator';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/shared/ui/tooltip';
 import { useMarketStats } from '@/shared/hooks/useMarketStats';
 import { accountMetricsAtom } from '@/shared/api/sse-atoms';
 import { gateOpenAtom, useAccessOwner } from '@/features/access-gate';
+
+const MARGIN_MODE_ITEMS = [
+  { value: 'isolated', label: 'Isolated', disabled: true },
+  { value: 'cross', label: 'Cross' },
+];
 
 type FeeBannerTone = 'ok' | 'warn' | 'danger';
 
@@ -538,6 +543,7 @@ export function PerpsTradePanel() {
         <div>
           <label className="text-sm font-medium">Margin Mode</label>
           <Select
+            items={MARGIN_MODE_ITEMS}
             value={formState.marginMode}
             onValueChange={value => handleInputChange('marginMode', value)}
           >

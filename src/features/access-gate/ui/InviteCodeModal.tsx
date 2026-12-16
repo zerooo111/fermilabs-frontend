@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { WalletError } from '@solana/wallet-adapter-base';
 import { useAtom, useAtomValue } from 'jotai';
 import { Loader2, Wallet } from 'lucide-react';
 import { Atom, Key, ArrowRight } from '@phosphor-icons/react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import posthog from 'posthog-js';
 import bs58 from 'bs58';
 
@@ -105,6 +105,7 @@ export function InviteCodeModal() {
   const [code, setCode] = useState(() => readRefFromUrl());
   const [submitting, setSubmitting] = useState(false);
   const [acknowledged, setAcknowledged] = useState(() => readBetaAck());
+  const codeInputId = useId();
 
   const handleAcknowledge = () => {
     writeBetaAck();
@@ -126,8 +127,9 @@ export function InviteCodeModal() {
   };
 
   // Privy: hand off to Privy's modal. Close ours first (without the dismiss/disconnect
-  // path) so the Radix focus trap doesn't block it; useAccessGate reopens the
-  // gate on connect if the wallet still needs a code.
+  // path): a modal dialog makes the rest of the page inert and sits above it in
+  // the top layer, so Privy's modal would be unusable underneath. useAccessGate
+  // reopens the gate on connect if the wallet still needs a code.
   const handleLogin = () => {
     posthog.capture('invite_login_opened');
     setOpen(false);
@@ -342,10 +344,14 @@ export function InviteCodeModal() {
 
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <label className="font-mono text-[10px] uppercase tracking-[0.15em] text-rock/50">
+                <label
+                  htmlFor={codeInputId}
+                  className="font-mono text-[10px] uppercase tracking-[0.15em] text-rock/50"
+                >
                   Invite or Referral Code
                 </label>
                 <Input
+                  id={codeInputId}
                   value={code}
                   onChange={e => setCode(e.target.value)}
                   placeholder="FERMI-XXXX-XXXX or referral code"

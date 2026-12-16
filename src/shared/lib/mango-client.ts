@@ -13,27 +13,76 @@ import type { ServerConfig } from '@/entities/server';
 // through the browser wallet adapter (`useWallet()` -> signMessage) in usePerps.ts.
 // Do not pass the user's wallet into MangoClient: the SDK's signing helpers expect
 // a Node keypair shape and cannot drive Phantom/Solflare popups.
-let cached: Promise<{ client: MangoClient; group: Group; connection: Connection }> | null = null;
+type LoadedGroup = { client: MangoClient; group: Group; connection: Connection; groupPk: string };
+
+let cached: Promise<LoadedGroup> | null = null;
+let lastCoverageReloadAtMs = 0;
+
+// A market the group doesn't know triggers at most one reload per window, so a
+// market listed by the gateway before it exists on chain can't cause a reload
+// on every order.
+const COVERAGE_RELOAD_MIN_INTERVAL_MS = 15 * 1000;
 
 function clusterFromConfig(serverConfig: ServerConfig | null): 'mainnet-beta' | 'devnet' {
   if (serverConfig?.cluster === 'mainnet-beta') return 'mainnet-beta';
   return 'devnet';
 }
 
+/** Perp market indices listed by the gateway's /config. */
+export function serverConfigPerpMarketIndices(serverConfig: ServerConfig | null): number[] {
+  return (serverConfig?.markets ?? [])
+    .map(m => m.market_index)
+    .filter(i => Number.isInteger(i) && i >= 0);
+}
+
+/** Indices in `required` that the loaded group has no perp market for. */
+export function missingPerpMarketIndices(
+  knownIndices: Iterable<number>,
+  required: Iterable<number>
+): number[] {
+  const known = new Set(knownIndices);
+  return Array.from(new Set(required)).filter(i => !known.has(i));
+}
+
+/**
+ * The client and group, loaded once and shared. The group's perp market list
+ * signs into every order (canonical remaining accounts), so a group loaded
+ * before markets were added makes every order fail with "account-shape
+ * mismatch". It reloads when a caller needs a perp market index it lacks
+ * (`requiredPerpMarketIndices`, or the markets in `serverConfig`), and after
+ * `invalidateMangoGroup()`.
+ */
 export async function getMangoClientAndGroup(
   connection: Connection,
-  serverConfig: ServerConfig | null = null
+  serverConfig: ServerConfig | null = null,
+  opts: { requiredPerpMarketIndices?: number[] } = {}
 ): Promise<{ client: MangoClient; group: Group }> {
-  if (cached) {
-    const resolved = await cached;
-    if (resolved.connection === connection) return resolved;
-  }
   const programIdStr = serverConfig?.program_id ?? config.devnet.mangoProgramId;
   const groupPkStr = serverConfig?.group ?? config.devnet.mangoGroupPk;
+
+  if (cached) {
+    const pending = cached;
+    const resolved = await pending.catch(() => null);
+    if (!resolved) {
+      // A failed load must not stick for the rest of the session.
+      if (cached === pending) cached = null;
+    } else if (resolved.connection === connection && resolved.groupPk === groupPkStr) {
+      const missing = missingPerpMarketIndices(resolved.group.perpMarketsMapByMarketIndex.keys(), [
+        ...serverConfigPerpMarketIndices(serverConfig),
+        ...(opts.requiredPerpMarketIndices ?? []),
+      ]);
+      const canReload = Date.now() - lastCoverageReloadAtMs >= COVERAGE_RELOAD_MIN_INTERVAL_MS;
+      if (missing.length === 0 || !canReload) return resolved;
+      // Another caller may already be reloading.
+      if (cached !== pending) return getMangoClientAndGroup(connection, serverConfig, opts);
+      console.info('[mango-client] group lacks perp markets, reloading', { missing });
+      lastCoverageReloadAtMs = Date.now();
+    }
+  }
   if (!programIdStr) throw new Error('Fermi program ID is not configured');
   if (!groupPkStr) throw new Error('Fermi group PK is not configured');
 
-  cached = (async () => {
+  const load = (async (): Promise<LoadedGroup> => {
     const provider = new AnchorProvider(connection, new Wallet(Keypair.generate()), {
       commitment: 'confirmed',
     });
@@ -48,9 +97,18 @@ export async function getMangoClientAndGroup(
       turnOffPriceImpactLoading: true,
     });
     const group = await client.getGroup(new PublicKey(groupPkStr));
-    return { client, group, connection };
+    return { client, group, connection, groupPk: groupPkStr };
   })();
-  return cached;
+  cached = load;
+  load.catch(() => {
+    if (cached === load) cached = null;
+  });
+  return load;
+}
+
+/** Drop the cached group so the next caller loads it from chain again. */
+export function invalidateMangoGroup(): void {
+  cached = null;
 }
 
 // sha256("account:FermiAccount")[..8] / sha256("account:MangoAccount")[..8]. The
@@ -108,7 +166,7 @@ export async function reloadMangoGroup(
   connection: Connection,
   serverConfig: ServerConfig | null = null
 ): Promise<Group> {
-  cached = null;
+  invalidateMangoGroup();
   const { group } = await getMangoClientAndGroup(connection, serverConfig);
   return group;
 }

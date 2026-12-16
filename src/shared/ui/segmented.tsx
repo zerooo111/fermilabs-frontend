@@ -4,9 +4,11 @@
  * frame with 1px rules between cells. The chosen cell is lifted with a rock
  * tint and full-strength ink; no accent colour, so it stays quiet.
  *
- * Keyboard: it is one tab stop (radiogroup); arrow keys move and select.
+ * Keyboard: it is one tab stop (radiogroup); arrow keys move and select,
+ * wrapping at the ends.
  */
-import { useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
 import { cn } from '@/lib/utils';
 
 export interface SegmentedOption<T extends string> {
@@ -37,60 +39,36 @@ export function Segmented<T extends string>({
   className,
   ...aria
 }: SegmentedProps<T>) {
-  const refs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  const onKeyDown = (e: React.KeyboardEvent, index: number) => {
-    const step =
-      e.key === 'ArrowRight' || e.key === 'ArrowDown'
-        ? 1
-        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
-          ? -1
-          : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = (index + step + options.length) % options.length;
-    onChange(options[next].value);
-    refs.current[next]?.focus();
-  };
-
   return (
-    <div
-      role="radiogroup"
+    <SegmentedControl<T>
+      value={value}
+      onValueChange={next => {
+        if (next != null) onChange(next);
+      }}
+      loop
       aria-label={aria['aria-label']}
       className={cn('flex gap-px border border-rock/15 bg-rock/15', className)}
     >
-      {options.map((option, i) => {
-        const checked = option.value === value;
-        return (
-          <button
-            key={option.value}
-            ref={el => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            aria-label={option.title}
-            title={option.title}
-            tabIndex={checked ? 0 : -1}
-            onClick={() => onChange(option.value)}
-            onKeyDown={e => onKeyDown(e, i)}
-            className={cn(
-              'flex min-w-7 items-center justify-center bg-background px-2 transition-colors',
-              size === 'md' ? 'h-10 flex-1 text-sm' : 'h-6 text-xs',
-              'focus-visible:z-10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-amber-200',
-              mono && 'font-mono',
-              checked
-                ? 'bg-[color-mix(in_srgb,var(--color-rock)_14%,var(--color-background))] text-rock'
-                : size === 'md'
-                  ? 'text-rock/65 hover:text-rock'
-                  : 'text-rock/45 hover:text-rock/80'
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
+      {options.map(option => (
+        <SegmentedControlItem
+          key={option.value}
+          value={option.value}
+          aria-label={option.title}
+          title={option.title}
+          className={cn(
+            'flex min-w-7 cursor-pointer items-center justify-center bg-background px-2 transition-colors',
+            size === 'md' ? 'h-10 flex-1 text-sm' : 'h-6 text-xs',
+            'focus-visible:z-10 focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-amber-200',
+            mono && 'font-mono',
+            'data-checked:bg-[color-mix(in_srgb,var(--color-rock)_14%,var(--color-background))] data-checked:text-rock',
+            size === 'md'
+              ? 'data-unchecked:text-rock/65 data-unchecked:hover:text-rock'
+              : 'data-unchecked:text-rock/45 data-unchecked:hover:text-rock/80'
+          )}
+        >
+          {option.label}
+        </SegmentedControlItem>
+      ))}
+    </SegmentedControl>
   );
 }

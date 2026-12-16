@@ -171,9 +171,9 @@ export function TradePanel({
   price,
   wide,
 }: {
-  sizeRef: RefObject<HTMLDivElement>;
-  buyRef: RefObject<HTMLButtonElement>;
-  sellRef: RefObject<HTMLButtonElement>;
+  sizeRef: RefObject<HTMLDivElement | null>;
+  buyRef: RefObject<HTMLButtonElement | null>;
+  sellRef: RefObject<HTMLButtonElement | null>;
   size: string;
   focused: boolean;
   pressed: 'buy' | 'sell' | 'close' | null;
@@ -268,7 +268,7 @@ export function PositionsPanel({
 }: {
   position: Position | null;
   price: number;
-  closeRef: RefObject<HTMLButtonElement>;
+  closeRef: RefObject<HTMLButtonElement | null>;
   pressed: boolean;
   compact: boolean;
 }) {

@@ -10,7 +10,7 @@ import { ConnectionProvider, WalletProvider, useWallet } from '@solana/wallet-ad
 import type { Adapter } from '@solana/wallet-adapter-base';
 import { useSetAtom } from 'jotai';
 import { config } from '@/shared/config/constants';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { WalletAuthContext, type WalletAuth } from './auth';
 import { formatWalletError } from './walletErrors';
 import { walletPickerOpenAtom } from './ui/pickerAtom';

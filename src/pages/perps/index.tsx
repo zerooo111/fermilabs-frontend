@@ -22,12 +22,15 @@ import { useOrderbookStream } from '@/shared/hooks/useOrderbookStream';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { TerminalDock } from '@/features/layout';
 import { QuickOrderPalette } from '@/features/quick-order';
+import { useMarketTradingStatePoller } from '@/features/market-status';
 
 // Memoize static components that don't depend on frequently changing props
 const MemoizedOrderbook = memo(Orderbook);
 const MemoizedPerpsChartContainer = memo(PerpsChartContainer);
 const MemoizedTradeTicket = memo(TradeTicket);
 const MemoizedPortfolioTabs = memo(PortfolioTabs);
+
+const MARKETS_REFRESH_MS = 60 * 1000;
 
 function PerpsPage() {
   const navigate = useNavigate();
@@ -38,6 +41,8 @@ function PerpsPage() {
   const { selectMarket, selectedMarketId, loadMarkets } = useSelectedMarket();
   useSSEStream();
   useOrderbookStream();
+  // Intake paused / opening soon / underlying session, read from chain for every market.
+  useMarketTradingStatePoller();
   const markets = useAtomValue(marketsAtom);
   // Dockable layout is desktop-only; phones keep the stacked flow below.
   const isDesktop = useMediaQuery('(min-width: 1024px)');
@@ -78,6 +83,17 @@ function PerpsPage() {
 
     loadAndSetMarketOnFirstRender(params.id);
   }, [loadMarkets, params.id, selectMarket]);
+
+  // Pick up markets listed while the page is open. loadMarkets only updates
+  // the atom when the list actually changed.
+  const loadMarketsRef = useRef(loadMarkets);
+  loadMarketsRef.current = loadMarkets;
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadMarketsRef.current();
+    }, MARKETS_REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Update URL when selected market changes - but only after initial load
   useEffect(() => {

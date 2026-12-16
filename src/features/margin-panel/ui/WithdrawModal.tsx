@@ -85,7 +85,12 @@ export function WithdrawModal({ open, onClose }: Props) {
   const canWithdraw = parsedAmount > 0 && !exceedsBalance;
 
   return (
-    <Dialog open={open} onOpenChange={v => !v && handleClose()}>
+    // Escape and outside presses wait while the transaction is in flight.
+    <Dialog
+      open={open}
+      onOpenChange={v => !v && handleClose()}
+      dismissible={step !== 'withdrawing'}
+    >
       <DialogContent className="max-w-sm gap-0 p-0 overflow-hidden">
         {/* ── Input ── */}
         {step === 'input' && (

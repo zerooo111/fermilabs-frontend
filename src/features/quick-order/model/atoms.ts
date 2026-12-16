@@ -12,6 +12,9 @@ export type QuickOrderStage = 'closed' | 'palette' | 'ticket';
 
 export const quickOrderStageAtom = atom<QuickOrderStage>('closed');
 
+/** Opens the palette, and closes it or the quick ticket again. ⌘K on Apple platforms, Ctrl+K elsewhere. */
+export const QUICK_ORDER_SHORTCUT = 'mod+k';
+
 export const quickOrderInputAtom = atom('');
 
 /** The legs under review; frozen when the palette hands over to the ticket. */

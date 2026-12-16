@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Slot } from '@radix-ui/react-slot';
+import { renderElement } from '@ui-sdk/react/primitive';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
@@ -28,13 +28,19 @@ function Badge({
   className,
   variant,
   asChild = false,
+  children,
   ...props
 }: React.ComponentProps<'span'> & VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot : 'span';
+  const merged = {
+    ...props,
+    'data-slot': 'badge',
+    className: cn(badgeVariants({ variant }), className),
+  };
 
-  return (
-    <Comp data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />
-  );
+  if (asChild && React.isValidElement(children)) {
+    return renderElement('span', merged, children);
+  }
+  return <span {...merged}>{children}</span>;
 }
 
 export { Badge, badgeVariants };

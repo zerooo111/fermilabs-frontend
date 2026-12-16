@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { CircleNotch, Lightning } from '@phosphor-icons/react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import posthog from 'posthog-js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { OneClickError, useOneClick } from '../model/useOneClick';

@@ -9,7 +9,7 @@ import {
 import { useAnchorWallet, useConnection } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { useVaultClient } from '../../lib/useVaultProgram';
 
 export function MintTokens() {

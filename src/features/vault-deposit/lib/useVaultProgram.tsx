@@ -7,7 +7,7 @@ import { AnchorProvider } from '@coral-xyz/anchor';
 import { useAnchorWallet, useConnection } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
 import { useMemo } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { ExternalLink } from 'lucide-react';
 
 export function useVaultClient() {

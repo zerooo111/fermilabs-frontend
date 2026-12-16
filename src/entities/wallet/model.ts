@@ -4,7 +4,7 @@
  */
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useCallback, useContext } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { WalletAuthContext, type AccountIdentity } from './auth';
 
 export { useWallet } from '@solana/wallet-adapter-react';

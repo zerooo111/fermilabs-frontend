@@ -26,9 +26,9 @@ export const pointsSessionAtom = atom<Record<string, AccessSession>>({});
 
 export type GateScope = 'trade' | 'points';
 
-/** `/points…` (checker, docs) and `/dashboard/points` are points pages. */
+/** `/points…` (checker, docs), `/dashboard/points` and `/leaderboard` are points pages. */
 export function gateScopeOf(pathname: string): GateScope {
-  return /^\/(dashboard\/)?points(\/|$)/.test(pathname) ? 'points' : 'trade';
+  return /^\/((dashboard\/)?points|leaderboard)(\/|$)/.test(pathname) ? 'points' : 'trade';
 }
 
 /**

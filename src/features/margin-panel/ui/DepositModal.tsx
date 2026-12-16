@@ -173,7 +173,8 @@ export function DepositModal({ open, onClose }: Props) {
   const canDeposit = parsedAmount > 0 && !exceedsBalance && !exceedsMax && !insufficientSol;
 
   return (
-    <Dialog open={open} onOpenChange={v => !v && handleClose()}>
+    // Escape and outside presses wait while the transaction is in flight.
+    <Dialog open={open} onOpenChange={v => !v && handleClose()} dismissible={step !== 'depositing'}>
       <DialogContent className="max-w-sm gap-0 p-0 overflow-hidden">
         {/* ── Loading ── */}
         {step === 'loading' && (

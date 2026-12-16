@@ -1,0 +1,71 @@
+/*
+ * The leaderboard's pixel effects. The two checker fills are the only dither
+ * on the page: beam cores, the leading edge of progress bars and the Top 10
+ * divider. They paint in `currentColor`, so set `color` on the element.
+ */
+.lb-d50 {
+  background-image: repeating-conic-gradient(currentColor 0 25%, #0000 0 50%);
+  background-size: 6px 6px;
+}
+.lb-d75 {
+  background-image: conic-gradient(at 3px 3px, currentColor 75%, #0000 0);
+  background-size: 6px 6px;
+}
+
+@keyframes lb-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-9px);
+  }
+}
+@keyframes lb-crawl {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 -12px;
+  }
+}
+@keyframes lb-blink {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.25;
+  }
+}
+@keyframes lb-rise {
+  from {
+    transform: translateY(8px);
+  }
+  to {
+    transform: translateY(-8px);
+  }
+}
+
+/* A hovering UFO, a beam whose checker crawls upward, a live dot. */
+.lb-bob {
+  animation: lb-bob 1.6s steps(3) infinite alternate;
+}
+.lb-crawl {
+  animation: lb-crawl 0.5s steps(4) infinite;
+}
+.lb-blink {
+  animation: lb-blink 1.2s steps(1) infinite;
+}
+.lb-rise {
+  animation: lb-rise 2.4s steps(10) infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-bob,
+  .lb-crawl,
+  .lb-blink,
+  .lb-rise {
+    animation: none;
+  }
+}

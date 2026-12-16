@@ -5,7 +5,7 @@
  * matching the one this bundle was built with, a toast offers a reload.
  */
 import { useEffect } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { NewVersionToast } from '@/shared/ui/NewVersionToast';
 
 const CHECK_INTERVAL_MS = 2 * 60 * 1000;
@@ -27,8 +27,6 @@ function showNewVersionToast() {
     id: TOAST_ID,
     duration: Infinity,
     position: 'bottom-right',
-    unstyled: true,
-    style: { padding: 0, background: 'transparent', border: 'none' },
   });
 }
 

@@ -9,9 +9,9 @@ import { useMemo, useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 import { Button } from '@/shared/ui/button';
 import { Badge } from '@/shared/ui/badge';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { cn } from '@/lib/utils';
-import { useSelectedMarket } from '@/entities/market';
+import { useSelectedMarket, useMarketTradingState } from '@/entities/market';
 import { orderReceiptsAtom } from '@/entities/order-receipt';
 import { OrderReceipt } from './OrderReceipt';
 import {
@@ -50,6 +50,8 @@ export function MyOrders() {
   const { publicKey } = useWallet();
   const [cancellingOrders, setCancellingOrders] = useState<Set<string>>(new Set());
   const { selectedMarket } = useSelectedMarket();
+  // Intake paused: the relayer refuses cancels too, so the button waits for it to resume.
+  const { intakeBlocked, blockedReason } = useMarketTradingState(selectedMarket?.uuid);
   const orderReceipts = useAtomValue(orderReceiptsAtom);
   const userOrders = useAtomValue(userOpenOrdersAtom);
   const { cancelOrder, cancelTriggerLegs } = usePerps();
@@ -91,6 +93,10 @@ export function MyOrders() {
   }
 
   const handleCancelOrder = async (orderId: string, marketId: string) => {
+    if (blockedReason) {
+      toast.error(blockedReason);
+      return;
+    }
     try {
       // Optimistically update UI
       setCancellingOrders(prev => new Set(prev).add(orderId));
@@ -257,7 +263,8 @@ export function MyOrders() {
                 onClick={() => handleCancelOrder(order.order_id, order.market_id)}
                 variant="outline"
                 size="sm"
-                disabled={cancellingOrders.has(order.order_id)}
+                disabled={cancellingOrders.has(order.order_id) || intakeBlocked}
+                title={blockedReason ?? undefined}
               >
                 {cancellingOrders.has(order.order_id) ? 'Cancelling...' : 'Cancel'}
               </Button>

@@ -22,7 +22,7 @@ import { NumberInput } from '../../shared/ui/number-input';
 import { useVaultClient } from '../../features/vault-deposit';
 import { checkOrCreateAssociatedTokenAccount } from '../../shared/lib/solana/helpers';
 import axios from 'axios';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import posthog from 'posthog-js';
 import { config, API_ROUTES, API_ROUTES_V2 } from '@/shared/config/constants';
 import { Market } from '@/entities/market/model';
@@ -335,6 +335,7 @@ function VaultPage() {
           {/* Token Selector */}
           <div className="p-4 border-b border-outline">
             <Select
+              items={tokens.map(token => ({ value: token.mint, label: token.name }))}
               value={selectedToken?.mint ?? ''}
               onValueChange={value => {
                 const token = tokens.find(t => t.mint === value);

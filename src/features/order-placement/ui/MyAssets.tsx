@@ -12,7 +12,7 @@ import {
   getTokenDecimals,
 } from '@/shared/lib/token-decimals';
 import { Button } from '@/shared/ui/button';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { useSequencerApi } from '@/shared/api/useSequencerApi';
 import { useSelectedMarket } from '@/entities/market';
 import { useMangoMarginDeposit } from '@/shared/hooks/useMangoMarginDeposit';

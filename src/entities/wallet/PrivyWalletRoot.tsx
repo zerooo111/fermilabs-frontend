@@ -15,7 +15,7 @@ import {
 import { useExportWallet } from '@privy-io/react-auth/solana';
 import { ConnectionProvider, WalletProvider, useWallet } from '@solana/wallet-adapter-react';
 import { config } from '@/shared/config/constants';
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { WalletAuthContext, type AccountIdentity, type WalletAuth } from './auth';
 import { PrivyBridge } from './PrivyBridge';
 import { privyWalletAdapter } from './PrivyWalletAdapter';

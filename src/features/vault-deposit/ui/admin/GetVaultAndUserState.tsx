@@ -5,7 +5,7 @@ import { useAnchorWallet } from '@solana/wallet-adapter-react';
 import { useVaultClient } from '../../lib/useVaultProgram';
 import { checkOrCreateAssociatedTokenAccount } from '../../../../shared/lib/solana/helpers';
 
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 import { PublicKey } from '@solana/web3.js';
 
 export function GetVaultAndUserState() {

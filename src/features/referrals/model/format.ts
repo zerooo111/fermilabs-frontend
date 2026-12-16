@@ -5,7 +5,7 @@
  * do lots→USDC math client-side. Codes are case-insensitive but always shown /
  * shared upper-case so legacy lower-case codes render consistently.
  */
-import { toast } from 'sonner';
+import { toast } from '@/shared/ui/toast';
 
 export function usd(n: number | undefined): string {
   if (n === undefined || Number.isNaN(n)) return '$0.00';

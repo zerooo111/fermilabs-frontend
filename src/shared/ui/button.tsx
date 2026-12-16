@@ -1,11 +1,11 @@
 import * as React from 'react';
-import { Slot } from '@radix-ui/react-slot';
+import { renderElement } from '@ui-sdk/react/primitive';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:outline-2 focus-visible:outline-amber-200 focus-visible:outline-offset-2 aria-invalid:border-danger",
+  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-amber-200 focus-visible:outline-offset-2 aria-invalid:border-danger",
   {
     variants: {
       variant: {
@@ -33,23 +33,31 @@ const buttonVariants = cva(
   }
 );
 
+/**
+ * A native button with the app's variants. `asChild` hands the classes and
+ * props to the single child element instead (a link styled as a button).
+ *
+ * The focus ring names its style (`focus-visible:outline-solid`): in Tailwind 4
+ * `outline-none` also switches off a bare `focus-visible:outline-2`.
+ */
 const Button = React.forwardRef<
   HTMLButtonElement,
   React.ComponentProps<'button'> &
     VariantProps<typeof buttonVariants> & {
       asChild?: boolean;
     }
->(({ className, variant, size, asChild = false, ...props }, ref) => {
-  const Comp = asChild ? Slot : 'button';
+>(({ className, variant, size, asChild = false, children, ...props }, ref) => {
+  const merged = {
+    ...props,
+    ref,
+    'data-slot': 'button',
+    className: cn(buttonVariants({ variant, size, className })),
+  };
 
-  return (
-    <Comp
-      ref={ref}
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
-  );
+  if (asChild && React.isValidElement(children)) {
+    return renderElement('button', merged, children);
+  }
+  return <button {...merged}>{children}</button>;
 });
 
 Button.displayName = 'Button';

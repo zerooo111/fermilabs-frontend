@@ -21,7 +21,7 @@ export function WalletPickerDialog() {
   const close = useCallback(() => setOpen(false), [setOpen]);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={setOpen} presentation="auto">
       <DialogContent className="max-w-md gap-5 p-5">
         <WalletPickerHeader />
         <WalletList onConnected={close} />

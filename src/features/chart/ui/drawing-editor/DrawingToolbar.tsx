@@ -7,8 +7,7 @@
  */
 import { memo, useState } from 'react';
 import { Lock, LockOpen, PencilLine, Settings2, Trash2, type LucideIcon } from 'lucide-react';
-import * as PopoverPrimitive from '@radix-ui/react-popover';
-import { Popover, PopoverContent } from '@/shared/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +15,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
+import { Toolbar, ToolbarButton, ToolbarSeparator } from '@/shared/ui/toolbar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { DRAWING_TOOL_ICONS } from '@/features/chart/lib/drawing-tool-icons';
@@ -32,7 +33,7 @@ const LINE_STYLES = [
 ] as const;
 
 const BAR_BUTTON =
-  'inline-flex h-7 min-w-7 items-center justify-center gap-1 px-1.5 text-rock/60 outline-none transition-colors hover:bg-rock/10 hover:text-rock data-[state=open]:bg-rock/10 data-[state=open]:text-rock';
+  'inline-flex h-7 min-w-7 items-center justify-center gap-1 px-1.5 text-rock/60 transition-colors hover:bg-rock/10 hover:text-rock data-open:bg-rock/10 data-open:text-rock';
 
 function BarButton({
   label,
@@ -48,17 +49,18 @@ function BarButton({
   onClick: () => void;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          aria-pressed={pressed}
-          onClick={onClick}
-          className={cn(BAR_BUTTON, pressed && 'text-primary', danger && 'hover:text-danger')}
-        >
-          <Icon className="size-3.5" strokeWidth={1.75} />
-        </button>
+    <Tooltip type="label">
+      <TooltipTrigger
+        render={
+          <ToolbarButton
+            aria-label={label}
+            aria-pressed={pressed}
+            onClick={onClick}
+            className={cn(BAR_BUTTON, pressed && 'text-primary', danger && 'hover:text-danger')}
+          />
+        }
+      >
+        <Icon className="size-3.5" strokeWidth={1.75} />
       </TooltipTrigger>
       <TooltipContent side="top">{label}</TooltipContent>
     </Tooltip>
@@ -102,8 +104,7 @@ function DrawingToolbarComponent(props: DrawingToolbarProps) {
   const lineStyle = LINE_STYLES.find(s => s.value === style.lineStyle) ?? LINE_STYLES[0];
 
   return (
-    <div
-      role="toolbar"
+    <Toolbar
       aria-label={`${tool.label} drawing`}
       className="flex items-center gap-0.5 border border-outline bg-surface/95 p-0.5 shadow-lg backdrop-blur-sm"
       // Keep pointer input off the chart, which would deselect the drawing.
@@ -118,13 +119,19 @@ function DrawingToolbarComponent(props: DrawingToolbarProps) {
       </span>
 
       <ColorPicker
+        toolbar
         label="Drawing color"
         value={style.color}
         onChange={color => update({ style: { color } })}
       />
 
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger className={BAR_BUTTON} aria-label="Line width" title="Line width">
+        <DropdownMenuTrigger
+          render={<ToolbarButton />}
+          className={BAR_BUTTON}
+          aria-label="Line width"
+          title="Line width"
+        >
           <LineSample width={style.width} />
           <span className="font-mono text-[10px]">{style.width}px</span>
         </DropdownMenuTrigger>
@@ -144,7 +151,12 @@ function DrawingToolbarComponent(props: DrawingToolbarProps) {
       </DropdownMenu>
 
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger className={BAR_BUTTON} aria-label="Line style" title="Line style">
+        <DropdownMenuTrigger
+          render={<ToolbarButton />}
+          className={BAR_BUTTON}
+          aria-label="Line style"
+          title="Line style"
+        >
           <LineSample width={2} dash={lineStyle.dash} />
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="center" className="min-w-28">
@@ -162,18 +174,42 @@ function DrawingToolbarComponent(props: DrawingToolbarProps) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <span className="mx-0.5 h-4 w-px bg-outline" aria-hidden />
+      <ToolbarSeparator className="mx-0.5" />
 
       {tool.editableText && <BarButton label="Edit text" icon={PencilLine} onClick={onEditText} />}
 
       {sections.length > 0 && (
-        <Popover open={settingsOpen} onOpenChange={onSettingsOpenChange}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              {/* The primitive forwards its ref, which the tooltip needs to anchor. */}
-              <PopoverPrimitive.Trigger className={BAR_BUTTON} aria-label="Drawing settings">
-                <Settings2 className="size-3.5" strokeWidth={1.75} />
-              </PopoverPrimitive.Trigger>
+        <Popover
+          open={settingsOpen}
+          onOpenChange={(open, details) => {
+            // Escape in a text / number field discards its draft; elsewhere it closes.
+            if (!open && details.reason === 'escape-key') {
+              const target = details.event?.target;
+              if (
+                target instanceof HTMLElement &&
+                target.matches(
+                  'textarea, input:not([type=checkbox]):not([type=radio]):not([type=color])'
+                )
+              ) {
+                details.cancel();
+                return;
+              }
+            }
+            onSettingsOpenChange(open);
+          }}
+        >
+          <Tooltip type="label">
+            {/* One button is both triggers: it opens the panel and carries the tooltip. */}
+            <TooltipTrigger
+              render={
+                <PopoverTrigger
+                  render={<ToolbarButton />}
+                  className={BAR_BUTTON}
+                  aria-label="Drawing settings"
+                />
+              }
+            >
+              <Settings2 className="size-3.5" strokeWidth={1.75} />
             </TooltipTrigger>
             <TooltipContent side="top">Settings</TooltipContent>
           </Tooltip>
@@ -181,52 +217,39 @@ function DrawingToolbarComponent(props: DrawingToolbarProps) {
             side="top"
             align="center"
             sideOffset={8}
-            // Always above the toolbar: flipping per tab height moved the panel
-            // under the pointer while switching tabs.
-            avoidCollisions={false}
-            className="flex max-h-[min(28rem,var(--radix-popover-content-available-height))] w-80 flex-col p-0"
+            // One height for every tab: a panel that grew and shrank with its tab
+            // flipped sides, and moved under the pointer while switching tabs.
+            className="flex h-[28rem] max-h-(--available-height) w-80 flex-col p-0"
             onPointerDown={e => e.stopPropagation()}
-            // Escape in a text / number field discards its draft; elsewhere it closes.
-            onEscapeKeyDown={e => {
-              const target = e.target as HTMLElement | null;
-              if (target?.matches('textarea, input[type=number], input[type=text]'))
-                e.preventDefault();
-            }}
           >
             <div className="flex items-center justify-between border-b border-outline px-3 py-2">
               <span className="text-xs font-medium text-rock">{tool.label}</span>
             </div>
-            {sections.length > 1 && (
-              <div role="tablist" className="flex border-b border-outline px-1">
-                {sections.map(s => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={s === activeSection}
-                    onClick={() => setTab(s.id)}
-                    className={cn(
-                      '-mb-px border-b px-2 py-1.5 text-[11px] text-rock/50 transition-colors hover:text-rock',
-                      s === activeSection ? 'border-primary text-rock' : 'border-transparent'
-                    )}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div role="tabpanel" className="min-h-0 overflow-y-auto p-3">
-              {activeSection && (
-                <activeSection.Component
-                  chart={props.chart}
-                  drawing={drawing}
-                  tool={tool}
-                  update={update}
-                  pricePrecision={props.pricePrecision}
-                  claimed={claimed}
-                />
+            <Tabs value={activeSection?.id} onValueChange={setTab} className="min-h-0 flex-1">
+              {sections.length > 1 && (
+                <TabsList className="h-8 w-full shrink-0 border-b border-outline px-1">
+                  {sections.map(s => (
+                    <TabsTrigger key={s.id} value={s.id} className="px-2 text-[11px]">
+                      {s.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
               )}
-            </div>
+              {sections.map(s => (
+                <TabsContent key={s.id} value={s.id} className="min-h-0 overflow-y-auto p-3">
+                  {s === activeSection && (
+                    <s.Component
+                      chart={props.chart}
+                      drawing={drawing}
+                      tool={tool}
+                      update={update}
+                      pricePrecision={props.pricePrecision}
+                      claimed={claimed}
+                    />
+                  )}
+                </TabsContent>
+              ))}
+            </Tabs>
           </PopoverContent>
         </Popover>
       )}
@@ -238,7 +261,7 @@ function DrawingToolbarComponent(props: DrawingToolbarProps) {
         onClick={() => update({ locked: !drawing.locked })}
       />
       <BarButton label="Delete" icon={Trash2} danger onClick={onRemove} />
-    </div>
+    </Toolbar>
   );
 }
 

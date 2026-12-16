@@ -14,6 +14,7 @@ import {
   LazyPointsPage,
   LazyPointsDocsPage,
   LazyPointsDashboardPage,
+  LazyLeaderboardPage,
 } from './LazyRoutes';
 import { isAppHost, redirectOffLanding } from './domains';
 import { Canonical } from './Canonical';
@@ -62,6 +63,7 @@ export const AppRouter = () => {
           <Route path="/vault" element={<LazyVaultPage />} />
           <Route path="/referrals" element={<LazyReferralsPage />} />
           <Route path="/dashboard/points" element={<LazyPointsDashboardPage />} />
+          <Route path="/leaderboard" element={<LazyLeaderboardPage />} />
           <Route path="/vaults" element={<LazyVaultsPage />} />
           <Route path="/vaults/:network/:address" element={<LazyVaultDetailPage />} />
           <Route path="*" element={<Navigate replace to="/perps" />} />

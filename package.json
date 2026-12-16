@@ -26,18 +26,6 @@
     "@noble/curves": "^1.9.7",
     "@phosphor-icons/react": "^2.1.10",
     "@privy-io/react-auth": "^3.46.0",
-    "@radix-ui/react-checkbox": "^1.1.4",
-    "@radix-ui/react-dialog": "^1.1.6",
-    "@radix-ui/react-dropdown-menu": "^2.1.15",
-    "@radix-ui/react-label": "^2.1.7",
-    "@radix-ui/react-popover": "^1.1.14",
-    "@radix-ui/react-select": "^2.2.5",
-    "@radix-ui/react-slider": "^1.3.6",
-    "@radix-ui/react-slot": "^1.2.3",
-    "@radix-ui/react-tabs": "^1.1.12",
-    "@radix-ui/react-toggle": "^1.1.2",
-    "@radix-ui/react-toggle-group": "^1.1.2",
-    "@radix-ui/react-tooltip": "^1.2.7",
     "@solana-program/memo": "^0.15.0",
     "@solana-program/system": "^0.15.0",
     "@solana-program/token": "^0.17.0",
@@ -48,6 +36,8 @@
     "@solana/web3.js": "^1.98.0",
     "@tailwindcss/vite": "^4.0.14",
     "@tanstack/react-query": "^5.64.0",
+    "@ui-sdk/core": "0.1.0-beta.17",
+    "@ui-sdk/react": "0.1.0-beta.17",
     "axios": "1.14.0",
     "bn.js": "^5.2.2",
     "borsh": "^2.0.0",
@@ -62,13 +52,12 @@
     "lucide-react": "^0.479.0",
     "motion": "^14.0.0",
     "posthog-js": "^1.285.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-markdown": "^9.1.0",
     "react-number-format": "^5.4.3",
     "react-router-dom": "^7.1.5",
     "remark-gfm": "^4.0.1",
-    "sonner": "^1.7.1",
     "tailwind-merge": "^3.0.2",
     "tailwindcss": "^4.0.14",
     "zod": "^3.24.1"
@@ -79,8 +68,8 @@
     "@types/bn.js": "^5.1.6",
     "@types/lodash": "^4.17.16",
     "@types/node": "^22.13.10",
-    "@types/react": "^18.3.18",
-    "@types/react-dom": "^18.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.19.1",
     "@typescript-eslint/parser": "^8.19.1",
     "@vitejs/plugin-react-swc": "^3.5.0",
@@ -118,6 +107,9 @@
       "core-js",
       "tiny-secp256k1",
       "usb"
-    ]
+    ],
+    "overrides": {
+      "use-sync-external-store@1.2.0": "^1.4.0"
+    }
   }
 }
