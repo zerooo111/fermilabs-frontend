@@ -2,12 +2,14 @@
  * Per-market stats for the market selector.
  *
  * The trade page's SSE stream only carries the selected market, so the
- * selector polls the gateway for all of them, and only while it is open:
+ * selector asks the gateway for all of them. It loads once with the page, so
+ * the table is filled and in its final order the first time it opens, and
+ * polls only while it is open:
  * - /v2/markets: mark, oracle, open interest and funding for every market
  * - /v2/stats/volume/24h: per-market quote volume
  * - /v2/candles (1h, last 24h) per market: 24h change and the sparkline
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { useAtomValue } from 'jotai';
@@ -49,14 +51,15 @@ interface V2VolumeResponse {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function useMarketSummaries(markets: Market[], enabled: boolean) {
+/** `polling`: keep the numbers live (the selector is open). */
+export function useMarketSummaries(markets: Market[], polling: boolean) {
   const serverConfig = useAtomValue(serverConfigAtom);
 
   const metaQuery = useQuery({
     queryKey: ['market-selector', 'meta'],
     queryFn: ({ signal }) => fetchV2Markets({ signal }),
-    enabled,
-    refetchInterval: enabled ? 5_000 : false,
+    refetchInterval: polling ? 5_000 : false,
+    refetchOnWindowFocus: polling,
   });
 
   const volumeQuery = useQuery({
@@ -68,9 +71,18 @@ export function useMarketSummaries(markets: Market[], enabled: boolean) {
       );
       return data;
     },
-    enabled,
-    refetchInterval: enabled ? 15_000 : false,
+    refetchInterval: polling ? 15_000 : false,
+    refetchOnWindowFocus: polling,
   });
+
+  // Opening refreshes straight away instead of waiting out the first interval.
+  const refetchMeta = metaQuery.refetch;
+  const refetchVolume = volumeQuery.refetch;
+  useEffect(() => {
+    if (!polling) return;
+    void refetchMeta({ cancelRefetch: false });
+    void refetchVolume({ cancelRefetch: false });
+  }, [polling, refetchMeta, refetchVolume]);
 
   const candleQueries = useQueries({
     queries: markets.map(market => ({
@@ -87,9 +99,9 @@ export function useMarketSummaries(markets: Market[], enabled: boolean) {
           .map(c => c.close)
           .filter((c): c is number => c !== undefined && Number.isFinite(c));
       },
-      enabled,
       staleTime: 60_000,
-      refetchInterval: enabled ? 60_000 : (false as const),
+      refetchInterval: polling ? 60_000 : (false as const),
+      refetchOnWindowFocus: polling,
     })),
   });
 
@@ -155,6 +167,8 @@ export function useMarketSummaries(markets: Market[], enabled: boolean) {
 
   return {
     summaries,
-    isLoading: metaQuery.isLoading,
+    // First load of what the default order depends on. False again on error:
+    // the rows then show with dashes.
+    isLoading: metaQuery.isLoading || volumeQuery.isLoading,
   };
 }
