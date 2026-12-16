@@ -124,12 +124,13 @@ describe('deriveTradingState', () => {
     });
   });
 
-  it('blocks intake only while paused or dark', () => {
-    expect(isIntakeBlocked('paused')).toBe(true);
+  it('blocks intake only before launch (dark)', () => {
+    expect(isIntakeBlocked('paused')).toBe(false);
     expect(isIntakeBlocked('dark')).toBe(true);
     expect(isIntakeBlocked('closed')).toBe(false);
     expect(isIntakeBlocked('unknown')).toBe(false);
     expect(intakeBlockedReason('open')).toBeNull();
     expect(intakeBlockedReason('dark')).toMatch(/opens soon/);
+    expect(intakeBlockedReason('paused')).toBeNull();
   });
 });

@@ -28,11 +28,5 @@ export {
 export type { MarketTradingState, MarketTradingStatus } from './trading-state';
 export { useMarketTradingState, useMarketTradingStates, viewOf } from './useMarketTradingState';
 export type { MarketTradingStateView } from './useMarketTradingState';
-export {
-  isRwaMarket,
-  rwaCalendarOf,
-  nextTransition,
-  sessionStateAt,
-  transitions,
-} from './rwa-sessions';
+export { rwaCalendarOf, nextTransition, sessionStateAt, transitions } from './rwa-sessions';
 export type { SessionCalendar, SessionState, SessionTransition } from './rwa-sessions';

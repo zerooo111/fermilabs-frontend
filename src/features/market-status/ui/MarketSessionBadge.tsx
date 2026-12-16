@@ -2,7 +2,7 @@
  * The selected market's trading state, next to the market selector:
  * - RWA markets: OPEN / CLOSED / Trading paused / Opening soon, with when the
  *   underlying next opens or closes (client note §3);
- * - crypto markets: nothing, unless trading is paused.
+ * - crypto markets: nothing.
  */
 import { memo, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -77,8 +77,8 @@ function MarketSessionBadgeBase({
   if (!market) return null;
   const calendar = rwaCalendarOf(market);
   const status = state.status;
-  // Crypto markets trade around the clock: only say something when paused.
-  if (status === 'unknown' || (!calendar && status !== 'paused')) return null;
+  // Crypto markets trade around the clock: no badge.
+  if (status === 'unknown' || !calendar) return null;
 
   const next =
     calendar && (status === 'open' || status === 'closed') ? nextTransition(calendar, now) : null;

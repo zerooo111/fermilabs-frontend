@@ -121,15 +121,16 @@ export function deriveTradingState(input: {
 }
 
 /** Order entry and cancels are refused on chain in these states. */
+// Only markets that haven't launched lock the ticket. A paused live market
+// (HALT, OI cap, a cutover) keeps order entry and cancels on: the relayer
+// refuses what it can't take and the fee is released.
 export function isIntakeBlocked(status: MarketTradingStatus): boolean {
-  return status === 'paused' || status === 'dark';
+  return status === 'dark';
 }
 
 /** Why order entry and cancels are off, in the trader's terms, or null if they are on. */
 export function intakeBlockedReason(status: MarketTradingStatus): string | null {
   if (status === 'dark') return 'This market opens soon. Trading starts at launch.';
-  if (status === 'paused')
-    return 'Trading is paused on this market. Orders and cancels are off until it resumes; resting orders stay on the book.';
   return null;
 }
 
