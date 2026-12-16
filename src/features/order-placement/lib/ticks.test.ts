@@ -138,3 +138,39 @@ describe('sliderStep', () => {
     expect(sliderStep(Number.NaN, 0, 100)).toBe(0);
   });
 });
+
+// RWA perps 3–8 (NVDA, ANT, SKHYNIX, SPCX, GOOGL, AAPL): base decimals 6,
+// base lot 100, quote lot 1. The listing note promises a $0.01 tick and a
+// 0.0001-share minimum; both must fall out of the lot sizes alone.
+describe('RWA market lots', () => {
+  const rwa = { baseDecimals: 6, quoteDecimals: 6, baseLotSize: 100, quoteLotSize: 1 };
+
+  it('has a $0.01 price tick and a 0.0001 minimum size', () => {
+    expect(priceTick(rwa)).toBe('0.01');
+    expect(sizeTick(rwa)).toBe('0.0001');
+  });
+
+  it('sends one lot for one tick and for the minimum size', () => {
+    expect(uiPriceToLots({ uiPrice: '0.01', ...rwa })).toBe(1n);
+    expect(uiBaseToLots({ uiQuantity: '0.0001', ...rwa })).toBe(1n);
+  });
+
+  it('keeps cent prices exact across share-price ranges', () => {
+    // NVDA ~$180; the pre-IPO names (ANT, SPCX) have no fixed range.
+    for (const [price, lots] of [
+      ['0.37', 37n],
+      ['181.42', 18_142n],
+      ['1234.56', 123_456n],
+      ['98765.43', 9_876_543n],
+    ] as const) {
+      expect(uiPriceToLots({ uiPrice: price, ...rwa })).toBe(lots);
+    }
+    // Sub-cent input rounds down to the tick.
+    expect(uiPriceToLots({ uiPrice: '181.429', ...rwa })).toBe(18_142n);
+  });
+
+  it('steps prices by a cent and sizes by 0.0001', () => {
+    expect(stepFieldValue('181.42', up, priceTick(rwa), 2)).toBe('181.43');
+    expect(stepFieldValue('0.0001', up, sizeTick(rwa), 4)).toBe('0.0002');
+  });
+});

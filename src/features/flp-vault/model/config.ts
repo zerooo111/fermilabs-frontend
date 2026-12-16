@@ -65,10 +65,21 @@ export const FLP_GRADUATION_ESTIMATE_LABEL = new Date(
 ).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /**
- * Base decimals of the r9 perp markets (SOL, ETH, BTC), from their PerpMarket
- * accounts; the data API gives lot sizes only.
+ * Base decimals of the r9 perp markets, from their PerpMarket accounts; the
+ * data API gives lot sizes only. 0–2 are SOL, ETH, BTC; 3–8 are the RWA
+ * perps (NVDA, ANT, SKHYNIX, SPCX, GOOGL, AAPL), all 6.
  */
-export const FLP_MARKET_BASE_DECIMALS: Record<number, number> = { 0: 5, 1: 6, 2: 6 };
+export const FLP_MARKET_BASE_DECIMALS: Record<number, number> = {
+  0: 5,
+  1: 6,
+  2: 6,
+  3: 6,
+  4: 6,
+  5: 6,
+  6: 6,
+  7: 6,
+  8: 6,
+};
 
 export function flpExplorerTxUrl(signature: string): string {
   return `https://explorer.solana.com/tx/${signature}`;

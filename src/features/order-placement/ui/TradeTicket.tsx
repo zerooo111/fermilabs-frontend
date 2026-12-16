@@ -25,6 +25,7 @@ import { typeInto } from '@/shared/ui/number-input/step';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { HealthBar } from '@/shared/ui/health-bar';
+import { RwaRiskNotice } from './RwaRiskNotice';
 import { OneClickToggle, useOneClick } from '@/features/one-click';
 import { TriggerFacts } from '@/features/trigger-orders/ui/TriggerFacts';
 import { useTriggerOrdersEnabled } from '@/features/trigger-orders/model/useTriggerOrders';
@@ -774,6 +775,8 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
         <Row label="Est. liq. price">{liqPrice !== null ? fmt(liqPrice, quoteDecimals) : '—'}</Row>
         <Row label="Fee">{FEE_RATE}</Row>
       </div>
+
+      <RwaRiskNotice marketName={market?.name} />
     </div>
   );
 }
