@@ -15,6 +15,10 @@ import { LayoutMenu } from '@/features/layout';
 const NAV_LINK =
   'flex shrink-0 items-center px-2.5 text-sm transition-colors duration-150 hover:text-rock';
 
+// The trading leaderboard isn't final: no nav link until it is. /leaderboard
+// still works for anyone with the URL.
+const SHOW_LEADERBOARD_LINK = false;
+
 /**
  * The public points page, opened on the connected wallet's results when there
  * is one. It's a landing route, so on app.fermi.trade it leaves for fermi.trade.
@@ -99,15 +103,17 @@ export function Header() {
           >
             Referrals
           </Link>
-          <Link
-            to="/leaderboard"
-            className={cn(
-              NAV_LINK,
-              location.pathname === '/leaderboard' ? 'text-rock' : 'text-rock/60'
-            )}
-          >
-            Leaderboard
-          </Link>
+          {SHOW_LEADERBOARD_LINK && (
+            <Link
+              to="/leaderboard"
+              className={cn(
+                NAV_LINK,
+                location.pathname === '/leaderboard' ? 'text-rock' : 'text-rock/60'
+              )}
+            >
+              Leaderboard
+            </Link>
+          )}
           {/* A connected wallet gets the points chip on the right instead; it's
               hidden below md, so the link stays there. */}
           <AlienLink walletKey={walletKey} />
