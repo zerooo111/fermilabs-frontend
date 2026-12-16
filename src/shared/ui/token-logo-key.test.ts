@@ -16,7 +16,7 @@ describe('logoKey', () => {
       'SPCX',
       'SPACEX',
       'ANT',
-      'ANTGROUP',
+      'ANTHROPIC',
       'SKHYNIX',
       'SK hynix',
       'SK_HYNIX',
