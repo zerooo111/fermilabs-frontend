@@ -11,6 +11,7 @@
 import type { Candle, FeedAdapter, FeedEvent, Instrument } from 'candleframe/core';
 import type { HarnessMarketConversionParams } from '@/shared/lib/harness-market';
 import {
+  CandlesUnavailableError,
   fetchPerpsCandles,
   getPerpsLoadMoreWindowSeconds,
   getPerpsTimeRangeForInterval,
@@ -236,7 +237,12 @@ export function createFermiFeed(options: FermiFeedOptions): FermiFeed {
         emit({ type: 'stream.status', stream: 'candles', status: 'loading' });
         try {
           const { startTime, endTime } = getPerpsTimeRangeForInterval(interval);
-          const history = await fetchRange(startTime, endTime);
+          // No series for this source yet (e.g. a market with no mark symbol)
+          // reads as empty history, so live ticks can still seed the chart.
+          const history = await fetchRange(startTime, endTime).catch((error: unknown) => {
+            if (error instanceof CandlesUnavailableError) return [];
+            throw error;
+          });
           if (disposed) return;
           // Keep bars a previous connection built from live ticks.
           const lastFetched = history[history.length - 1]?.timeMs ?? -1;
@@ -302,6 +308,10 @@ export function createFermiFeed(options: FermiFeedOptions): FermiFeed {
               send({ type: 'candles.prepend', candles: page });
               notifyCandles();
             } catch (error) {
+              if (error instanceof CandlesUnavailableError) {
+                send({ type: 'candles.prepend', candles: [], exhausted: true });
+                return;
+              }
               send({
                 type: 'candles.prepend',
                 candles: [],

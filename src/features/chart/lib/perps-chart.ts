@@ -46,6 +46,19 @@ export interface ExtendedPerpsOHLCVData {
   volume?: number;
 }
 
+/**
+ * The candles endpoint has no series for this market/price source, e.g. a
+ * market with no mark symbol configured, which 404s with
+ * `{"error":"mark_unavailable"}`. That means "no history", not a failure —
+ * callers show the empty state instead of the red error.
+ */
+export class CandlesUnavailableError extends Error {
+  constructor(message = 'No candles for this price source') {
+    super(message);
+    this.name = 'CandlesUnavailableError';
+  }
+}
+
 // Raw kline from the /ohlc endpoint (Binance format, index-based array)
 type RawKline = [
   number, // 0: open time (ms)
@@ -98,8 +111,16 @@ export async function fetchPerpsCandles(params: PerpsCandleParams): Promise<Cand
   // candle. Always request the max so the window end stays visible.
   url.searchParams.set('limit', String(Math.min(limit ?? MAX_OHLC_LIMIT, MAX_OHLC_LIMIT)));
 
-  const response = await axios.get<RawKline[]>(url.toString());
-  const klines = response.data;
+  const klines = await axios
+    .get<RawKline[]>(url.toString())
+    .then(response => response.data)
+    .catch(error => {
+      // Only a 404 means "nothing here"; every other status stays an error.
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        throw new CandlesUnavailableError();
+      }
+      throw error;
+    });
 
   if (!Array.isArray(klines)) return [];
 
