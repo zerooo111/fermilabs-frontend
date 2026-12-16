@@ -5,6 +5,16 @@
 import { atom, useAtom } from 'jotai';
 import { Server } from '@/types';
 
+// On-chain perp market weights, as decimal strings (e.g. "0.975")
+export interface ServerConfigMarketRisk {
+  init_base_asset_weight: string;
+  init_base_liab_weight: string;
+  maint_base_asset_weight: string;
+  maint_base_liab_weight: string;
+  init_unsettled_pnl_asset_weight?: string;
+  maint_unsettled_pnl_asset_weight?: string;
+}
+
 export interface ServerConfigMarket {
   market_index: number;
   name: string;
@@ -14,14 +24,24 @@ export interface ServerConfigMarket {
     address: string;
     capacity?: number;
   };
-  // On-chain perp market weights, as decimal strings (e.g. "0.975")
-  risk?: {
-    init_base_asset_weight: string;
-    init_base_liab_weight: string;
-    maint_base_asset_weight: string;
-    maint_base_liab_weight: string;
-  };
+  /** Weights for the standard margin tier. */
+  risk?: ServerConfigMarketRisk;
+  /** Weights for the whitelisted tier; absent on harnesses with one tier. */
+  risk_whitelisted?: ServerConfigMarketRisk;
 }
+
+/** Margin tiers /config declares. Absent on older/staging harnesses. */
+export interface ServerMarginPolicy {
+  status?: string;
+  policy_version?: string;
+  fetched_ts_ms?: number;
+  /** Tier name -> the market field holding that tier's weights. */
+  tiers?: Record<string, { market_risk_key: string; max_account_leverage?: string }>;
+  whitelist_match?: string;
+  liquidation?: string;
+}
+
+export type MarginTier = 'standard' | 'whitelisted';
 
 export interface ServerConfig {
   version: number;
@@ -31,6 +51,7 @@ export interface ServerConfig {
   group: string;
   ctm_signer: string;
   markets: ServerConfigMarket[];
+  margin_policy?: ServerMarginPolicy;
 }
 
 export const serverConfigAtom = atom<ServerConfig | null>(null);
