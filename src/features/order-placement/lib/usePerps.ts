@@ -2,7 +2,7 @@ import { showOrderToast } from '@/features/order-placement/lib/showOrderToast';
 import { toast } from '@/shared/ui/toast';
 import axios from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
 import bs58 from 'bs58';

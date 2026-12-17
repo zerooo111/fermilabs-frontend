@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { Check, ChevronDown, Copy, Link2, Loader2, Plus, Sparkles } from 'lucide-react';
 import { toast } from '@/shared/ui/toast';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';

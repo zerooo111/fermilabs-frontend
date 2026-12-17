@@ -8,7 +8,7 @@ import { useWallet } from '@solana/wallet-adapter-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useCallback, useEffect, type ReactNode } from 'react';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 import { useServerConfig } from '@/entities/server';
 import { useAccountIdentity, useActiveWalletInfo, useWalletLogin } from '@/entities/wallet';
 import {

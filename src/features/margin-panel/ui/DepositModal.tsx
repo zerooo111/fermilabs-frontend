@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { ArrowCircleDown, CheckCircle, Clock, Info, X } from '@phosphor-icons/react';
 import { ExternalLink } from 'lucide-react';
 import axios from 'axios';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';

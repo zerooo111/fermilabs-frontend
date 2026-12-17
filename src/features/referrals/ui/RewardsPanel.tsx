@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { Coins, Loader2 } from 'lucide-react';
 import { toast } from '@/shared/ui/toast';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 
 import { Button } from '@/shared/ui/button';
 import { cn } from '@/lib/utils';

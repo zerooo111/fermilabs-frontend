@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { Loader2 } from 'lucide-react';
 import { ArrowCircleUp, CheckCircle, X } from '@phosphor-icons/react';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';

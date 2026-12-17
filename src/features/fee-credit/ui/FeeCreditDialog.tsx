@@ -11,7 +11,7 @@ import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
 import { toast } from '@/shared/ui/toast';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
