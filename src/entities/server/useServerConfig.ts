@@ -3,11 +3,15 @@ import { useSetAtom } from 'jotai';
 import { useEffect } from 'react';
 import axios from 'axios';
 import { config } from '@/shared/config/constants';
+import { takeBootData } from '@/shared/lib/boot-data';
 import { serverConfigAtom, type ServerConfig } from './model';
 
 export const SERVER_CONFIG_QUERY_KEY = ['server-config'] as const;
 
 async function fetchServerConfig(): Promise<ServerConfig> {
+  // index.html already asked for it while the bundle was downloading.
+  const early = await takeBootData<ServerConfig>('config');
+  if (early) return early;
   const res = await axios.get<ServerConfig>(`${config.devnet.gatewayUrl}/config`);
   return res.data;
 }
