@@ -200,6 +200,8 @@ export function useSSEStream() {
   // need a full snapshot to seed atoms. These are not hot; they fire at
   // most on connect, owner switch, and broadcast lag.
   const coldLoadAbortRef = useRef<AbortController | null>(null);
+  // Market whose trades cold load is in flight, if any.
+  const coldLoadMarketRef = useRef<string | null>(null);
 
   // Tracks whether the SSE initial burst (book+meta+account) has completed
   // for the current connection. Reset on every market switch so we never let
@@ -211,13 +213,19 @@ export function useSSEStream() {
   // NOT reset on market switch — positions are cross-market and persist.
   const initialAccountLoadedRef = useRef(false);
 
-  async function coldLoadV2(mid: string) {
+  // `force`: start over even if a load for this market is already in flight.
+  // Only a resync needs that (the in-flight answer may predate the dropped
+  // events); connect, ready and market switch each used to fire their own
+  // request for the same fifty trades within the same few hundred ms.
+  async function coldLoadV2(mid: string, force = false) {
     const market = markets.find(m => m.uuid === mid);
     const ctx = market ? buildContextFromMarket(market) : ctxMapRef.current.get(mid);
     if (!ctx) return;
+    if (!force && coldLoadMarketRef.current === mid) return;
     coldLoadAbortRef.current?.abort();
     const controller = new AbortController();
     coldLoadAbortRef.current = controller;
+    coldLoadMarketRef.current = mid;
     try {
       const trades = await fetchV2Trades(mid, {
         limit: RECENT_TRADES_MAX,
@@ -228,6 +236,8 @@ export function useSSEStream() {
       setRecentTrades(prev => mergeRecentTrades(mapped, prev));
     } catch {
       /* transient; next event or reconnect will re-seed */
+    } finally {
+      if (coldLoadAbortRef.current === controller) coldLoadMarketRef.current = null;
     }
   }
 
@@ -393,7 +403,7 @@ export function useSSEStream() {
     // Broadcast lag — events may have been dropped. Re-seed atoms via REST.
     burstCompleteRef.current = false;
     const mid = currentMarketRef.current;
-    if (mid) void coldLoadV2(mid);
+    if (mid) void coldLoadV2(mid, true);
     const owner = accessOwner;
     if (owner) void coldLoadV2Account(owner);
   };
@@ -488,7 +498,8 @@ export function useSSEStream() {
   // --- Initial connection (runs once) ---
   useEffect(() => {
     if (marketId) {
-      prefetchRecentTrades(marketId);
+      // v2 seeds trades with coldLoadV2 below; the prefetch is the same request.
+      if (!v2Enabled) prefetchRecentTrades(marketId);
       if (v2Enabled) {
         v2Composite.connect(marketId, accessOwner);
         // Seed recent trades immediately via REST so the UI renders before
@@ -539,9 +550,10 @@ export function useSSEStream() {
       }
     }
 
-    // Clear stale trades and seed with REST prefetch for instant paint.
+    // Clear stale trades and seed with REST prefetch for instant paint. (v2
+    // already asked for them with coldLoadV2 above.)
     setRecentTrades([]);
-    prefetchRecentTrades(marketId);
+    if (!v2Enabled) prefetchRecentTrades(marketId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marketId]);
 

@@ -9,13 +9,12 @@
  * - /v2/stats/volume/24h: per-market quote volume
  * - /v2/candles (1h, last 24h) per market: 24h change and the sparkline
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import axios from 'axios';
 import { useAtomValue } from 'jotai';
 import { fetchV2Markets } from '@/shared/api/v2-api';
 import { mapV2MetaToMetrics } from '@/shared/api/v2-adapter';
-import { API_ROUTES_V2, config } from '@/shared/config/constants';
+import { fetchV2Volume24h, VOLUME_24H_QUERY_KEY } from '@/shared/hooks/useVolume24h';
 import { quoteLotsToUi } from '@/shared/lib/mango-sdk-conversions';
 import { fetchPerpsCandles, processPerpsCandleData } from '@/features/chart/lib/perps-chart';
 import { marketRiskLimits } from '@/features/order-placement/lib/useOrderForm';
@@ -45,32 +44,37 @@ export interface MarketSummary {
   sparkline: number[];
 }
 
-interface V2VolumeResponse {
-  per_market: Array<{ market: string; volume_quote_lots?: string }>;
-}
-
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The table is prefetched so it is filled the first time it opens, but its
+// eleven requests must not compete with the order book and chart for the
+// page's first seconds. Hold them back this long, or until it is opened.
+const PREFETCH_DELAY_MS = 2_500;
 
 /** `polling`: keep the numbers live (the selector is open). */
 export function useMarketSummaries(markets: Market[], polling: boolean) {
   const serverConfig = useAtomValue(serverConfigAtom);
 
+  const [prefetch, setPrefetch] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPrefetch(true), PREFETCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const enabled = prefetch || polling;
+
   const metaQuery = useQuery({
     queryKey: ['market-selector', 'meta'],
     queryFn: ({ signal }) => fetchV2Markets({ signal }),
+    enabled,
     refetchInterval: polling ? 5_000 : false,
     refetchOnWindowFocus: polling,
   });
 
+  // Same cache entry as the chart header's 24h volume: one request serves both.
   const volumeQuery = useQuery({
-    queryKey: ['market-selector', 'volume24h'],
-    queryFn: async ({ signal }) => {
-      const { data } = await axios.get<V2VolumeResponse>(
-        `${config.devnet.gatewayUrl}${API_ROUTES_V2.stats_volume_24h}`,
-        { signal }
-      );
-      return data;
-    },
+    queryKey: VOLUME_24H_QUERY_KEY,
+    queryFn: ({ signal }) => fetchV2Volume24h(signal),
+    enabled,
     refetchInterval: polling ? 15_000 : false,
     refetchOnWindowFocus: polling,
   });
@@ -99,6 +103,7 @@ export function useMarketSummaries(markets: Market[], polling: boolean) {
           .map(c => c.close)
           .filter((c): c is number => c !== undefined && Number.isFinite(c));
       },
+      enabled,
       staleTime: 60_000,
       refetchInterval: polling ? 60_000 : (false as const),
       refetchOnWindowFocus: polling,
