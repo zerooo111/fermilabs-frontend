@@ -3,7 +3,8 @@
  * Displays the orderbook for the selected market
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { isEqual } from 'lodash';
+// Per-method import: `from 'lodash'` pulled the whole library into the entry bundle.
+import isEqual from 'lodash/isEqual';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useAtomValue } from 'jotai';
 import { orderbookConnectionStateAtom } from '@/shared/api/sse-atoms';
