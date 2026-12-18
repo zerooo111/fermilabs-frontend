@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { useWallet } from '@solana/wallet-adapter-react';
 
-import { useSelectedMarket } from '@/entities/market';
+import { useMarketTradingState, useSelectedMarket } from '@/entities/market';
 import { marketMetricsAtom } from '@/shared/api/sse-atoms';
 import { usePositions } from '@/shared/hooks/usePositions';
 import { toast } from '@/shared/ui/toast';
@@ -18,11 +18,7 @@ import {
   reduceOnlyViolation,
   type PerpSlotStatus,
 } from './rwaOrderRules';
-import {
-  useExpandPerpSlots,
-  usePerpAccountSlots,
-  usePerpMarketReduceOnly,
-} from './usePerpAccountSlots';
+import { useExpandPerpSlots, usePerpAccountSlots } from './usePerpAccountSlots';
 
 const OK: PerpSlotStatus = { kind: 'ok' };
 
@@ -81,7 +77,10 @@ export function useOrderEntryRules(input: {
     }
   };
 
-  const marketReduceOnly = usePerpMarketReduceOnly(marketIndex).data ?? false;
+  // The market's on-chain `reduce_only` flag, from the trading-state poller the
+  // perps page already runs (every 10 s, a plain byte read). Reading it here
+  // through the mango-v4 client pulled that whole SDK in on every page load.
+  const marketReduceOnly = useMarketTradingState(selectedMarket?.uuid).reduceOnly;
   const { data: positions } = usePositions({
     marketId: selectedMarket?.uuid,
     enabled: marketReduceOnly,

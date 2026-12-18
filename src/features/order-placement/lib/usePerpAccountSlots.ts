@@ -1,10 +1,10 @@
 /**
- * The trader's Fermi account perp slots, the selected market's on-chain
- * `reduce_only` flag, and the owner-signed `account_expand` that adds slots.
+ * The trader's Fermi account perp slots and the owner-signed `account_expand`
+ * that adds slots.
  *
- * Both reads go straight to chain: the gateway does not report slot counts,
- * and the group cached in mango-client.ts is a snapshot from page load, so its
- * `reduceOnly` can be stale.
+ * The slot read goes straight to chain: the gateway does not report slot
+ * counts. (The market's `reduce_only` flag comes from the trading-state poller,
+ * see entities/market/trading-state.ts.)
  */
 import { useCallback } from 'react';
 import { useAnchorWallet, useConnection, useWallet } from '@solana/wallet-adapter-react';
@@ -62,36 +62,6 @@ export function usePerpAccountSlots() {
         perpOoSlotCount: account.perpOpenOrders.length,
         expandEnabled: !group.ixGate.testn(ACCOUNT_EXPAND_GATE_BIT),
       };
-    },
-  });
-}
-
-/** The market's on-chain `reduce_only` flag, re-read every 30 s. */
-export function usePerpMarketReduceOnly(marketIndex: number | null) {
-  const { connection } = useConnection();
-  const serverConfig = useAtomValue(serverConfigAtom);
-  const perpMarket =
-    marketIndex === null
-      ? undefined
-      : (
-          serverConfig?.markets.find(m => m.market_index === marketIndex) as
-            | { perp_market?: string }
-            | undefined
-        )?.perp_market;
-
-  return useQuery<boolean>({
-    queryKey: ['fermi-perp-market-reduce-only', perpMarket ?? null],
-    enabled: !!perpMarket,
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-    queryFn: async () => {
-      const { client } = await getMangoClientAndGroup(connection, serverConfig);
-      const info = await connection.getAccountInfo(new PublicKey(perpMarket!));
-      if (!info) return false;
-      const decoded = client.program.coder.accounts.decode('perpMarket', info.data) as {
-        reduceOnly: number | boolean;
-      };
-      return Boolean(decoded.reduceOnly);
     },
   });
 }

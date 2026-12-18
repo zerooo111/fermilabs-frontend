@@ -86,6 +86,36 @@
          credential-less requests the app makes; without it the socket isn't reused. -->
     <link rel="preconnect" href="https://v1.fermi.trade" crossorigin />
 
+    <!-- Start the first gateway requests now, in parallel with the bundle
+         download, instead of after it has run. src/shared/lib/boot-data.ts hands
+         the results to the app. Keep the perps test in sync with the one the
+         build injects for the route chunk (vite.config.js). -->
+    <script>
+      (function () {
+        var path = location.pathname;
+        var perps =
+          path.indexOf('/perps') === 0 || (path === '/' && location.hostname === 'app.fermi.trade');
+        if (!perps || !window.fetch) return;
+        var gateway = '%VITE_GATEWAY_URL%';
+        if (gateway.charAt(0) === '%') gateway = 'https://v1.fermi.trade';
+        var get = function (route) {
+          var pending = fetch(gateway + route).then(function (res) {
+            if (!res.ok) throw new Error(String(res.status));
+            return res.json();
+          });
+          // The app handles a failure by fetching again; don't report it twice.
+          pending.catch(function () {});
+          return pending;
+        };
+        window.__fermiBoot = {
+          gateway: gateway,
+          at: Date.now(),
+          config: get('/config'),
+          markets: get('/v2/markets'),
+        };
+      })();
+    </script>
+
     <!-- Preconnect to Google Fonts domains for faster connection -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

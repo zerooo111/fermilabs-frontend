@@ -30,6 +30,48 @@ const versionFile = () => ({
   },
 });
 
+/**
+ * The perps page is a lazy route, so its chunk only started downloading after
+ * the entry bundle had downloaded and run. This adds modulepreload links for
+ * that chunk and the chunks it imports statically when the URL is a perps URL,
+ * so they download alongside the entry. Keep the perps test in sync with the
+ * boot script in index.html.
+ */
+const preloadPerpsRoute = () => ({
+  name: 'fermi-preload-perps-route',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, ctx) {
+      const bundle = ctx.bundle;
+      if (!bundle) return html;
+      const page = Object.values(bundle).find(
+        chunk =>
+          chunk.type === 'chunk' &&
+          chunk.isDynamicEntry &&
+          chunk.facadeModuleId?.split('\\').join('/').endsWith('/src/pages/perps/index.tsx')
+      );
+      if (!page) {
+        console.warn('[fermi-preload-perps-route] perps page chunk not found; nothing preloaded');
+        return html;
+      }
+      const files = new Set();
+      const visit = fileName => {
+        const chunk = bundle[fileName];
+        if (!chunk || chunk.type !== 'chunk' || chunk.isEntry || files.has(fileName)) return;
+        files.add(fileName);
+        chunk.imports.forEach(visit);
+      };
+      visit(page.fileName);
+      const hrefs = JSON.stringify([...files].map(fileName => `/${fileName}`));
+      const children = `(function(){var p=location.pathname;if(!(p.indexOf('/perps')===0||(p==='/'&&location.hostname==='app.fermi.trade')))return;${hrefs}.forEach(function(h){var l=document.createElement('link');l.rel='modulepreload';l.href=h;document.head.appendChild(l)})})();`;
+      // First in <head>: an inline script placed after the stylesheet link waits
+      // for the CSS to load before it runs, which delayed the preload by ~0.8 s.
+      return { html, tags: [{ tag: 'script', children, injectTo: 'head-prepend' }] };
+    },
+  },
+});
+
 // No manualChunks on purpose. Splitting @coral-xyz/anchor and @solana/web3.js
 // into their own vendor chunks made the two chunks import each other (they share
 // @noble/hashes and friends), and the app died at boot with "Cannot access 'x'
@@ -38,7 +80,7 @@ const versionFile = () => ({
 // the critical path. Rollup's own splitting keeps those in async chunks already.
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), nodePolyfills(), versionFile()],
+  plugins: [react(), tailwindcss(), nodePolyfills(), versionFile(), preloadPerpsRoute()],
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
   },

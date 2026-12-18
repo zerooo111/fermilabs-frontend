@@ -9,6 +9,7 @@ import { HarnessMarketMetadata, lotsPriceToNative } from '@/shared/lib/harness-m
 import { mapV2MetaToMarket, type V2MetaEvent } from '@/shared/api/v2-adapter';
 import { getTokenDecimals, getTokenNameFromMint } from '@/shared/lib/token-decimals';
 import { tryCatch } from '@/shared/lib/try-catch';
+import { takeBootData } from '@/shared/lib/boot-data';
 import axios, { AxiosResponse } from 'axios';
 import { atom, useAtom } from 'jotai';
 import { useCallback, useRef, useMemo } from 'react';
@@ -273,9 +274,15 @@ export const useSelectedMarket = () => {
         // + oracle all come in the meta hash so we don't need the per-market
         // /state/trades fallback the v1 path used.
         const url = `${config.devnet.gatewayUrl}${API_ROUTES_V2.markets}`;
-        const { data, error } = await tryCatch<AxiosResponse<any>>(axios.get(url));
-        if (error) throw error;
-        const rows = (data?.data?.markets ?? []) as Array<{
+        // First load: index.html already asked for it while the bundle was
+        // downloading. Null afterwards, so refreshes hit the gateway.
+        let body = await takeBootData<{ markets?: unknown }>('markets');
+        if (!body) {
+          const { data, error } = await tryCatch<AxiosResponse<any>>(axios.get(url));
+          if (error) throw error;
+          body = data?.data;
+        }
+        const rows = (body?.markets ?? []) as Array<{
           market: string;
           meta: Record<string, string>;
         }>;
