@@ -4,7 +4,7 @@
  */
 import { Component, ReactNode, ErrorInfo } from 'react';
 import { toast } from '@/shared/ui/toast';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 import { hideBootSplash } from '@/shared/lib/boot-splash';
 
 interface ErrorBoundaryProps {

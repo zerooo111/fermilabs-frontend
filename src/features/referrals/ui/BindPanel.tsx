@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronDown, Gift, Loader2 } from 'lucide-react';
 import { toast } from '@/shared/ui/toast';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';

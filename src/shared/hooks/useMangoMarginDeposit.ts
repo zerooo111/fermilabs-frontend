@@ -9,7 +9,7 @@ import {
   VersionedTransaction,
 } from '@solana/web3.js';
 import { useCallback } from 'react';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 import { API_ROUTES, config } from '@/shared/config/constants';
 import { assertEnoughSol, readLamports } from '@/shared/lib/solana/gas';
 import { decodeMangoError, insufficientFundsMessage } from '@/shared/lib/solana/mangoErrors';

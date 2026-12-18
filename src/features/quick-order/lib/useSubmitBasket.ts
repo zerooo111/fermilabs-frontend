@@ -10,7 +10,7 @@
 import { useCallback, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useAtom, useSetAtom } from 'jotai';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 import { toast } from '@/shared/ui/toast';
 import { portfolioActiveTabAtom } from '@/entities/market';
 import { useOneClick } from '@/features/one-click';

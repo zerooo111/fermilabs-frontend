@@ -1,5 +1,4 @@
-import { AnchorProvider, Wallet } from '@coral-xyz/anchor';
-import { Group, MangoAccount, MangoClient } from '@blockworks-foundation/mango-v4';
+import type { Group, MangoAccount, MangoClient } from '@blockworks-foundation/mango-v4';
 import { type AccountInfo, Connection, Keypair, PublicKey } from '@solana/web3.js';
 import { config } from '@/shared/config/constants';
 import type { ServerConfig } from '@/entities/server';
@@ -13,6 +12,11 @@ import type { ServerConfig } from '@/entities/server';
 // through the browser wallet adapter (`useWallet()` -> signMessage) in usePerps.ts.
 // Do not pass the user's wallet into MangoClient: the SDK's signing helpers expect
 // a Node keypair shape and cannot drive Phantom/Solflare popups.
+//
+// mango-v4 and Anchor are imported for their types only and pulled in with a
+// dynamic import() at load time: a static import put ~2 MB of SDK into the entry
+// chunk, because this module is reachable from the app shell (Header ->
+// ConnectWallet -> features/one-click). Keep every value import below dynamic.
 type LoadedGroup = { client: MangoClient; group: Group; connection: Connection; groupPk: string };
 
 let cached: Promise<LoadedGroup> | null = null;
@@ -83,6 +87,10 @@ export async function getMangoClientAndGroup(
   if (!groupPkStr) throw new Error('Fermi group PK is not configured');
 
   const load = (async (): Promise<LoadedGroup> => {
+    const [{ AnchorProvider, Wallet }, { MangoClient }] = await Promise.all([
+      import('@coral-xyz/anchor'),
+      import('@blockworks-foundation/mango-v4'),
+    ]);
     const provider = new AnchorProvider(connection, new Wallet(Keypair.generate()), {
       commitment: 'confirmed',
     });

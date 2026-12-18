@@ -18,7 +18,7 @@ import {
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useSetAtom } from 'jotai';
 import { toast } from '@/shared/ui/toast';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,

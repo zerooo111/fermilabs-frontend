@@ -81,6 +81,11 @@
     <!-- Self-hosted mono font, used across the trading UI -->
     <link rel="preload" href="/fonts/PaperMono-VF.woff2" as="font" type="font/woff2" crossorigin />
 
+    <!-- Open the gateway connection while the bundle downloads, so the first
+         API calls don't wait on DNS + TLS. `crossorigin` matches the
+         credential-less requests the app makes; without it the socket isn't reused. -->
+    <link rel="preconnect" href="https://v1.fermi.trade" crossorigin />
+
     <!-- Preconnect to Google Fonts domains for faster connection -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

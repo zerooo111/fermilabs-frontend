@@ -3,10 +3,14 @@
  * PostHog analytics provider for application-wide analytics tracking
  */
 import { useEffect } from 'react';
-import posthog from 'posthog-js';
+import { initAnalytics, posthog } from '@/shared/lib/analytics';
 
-const POSTHOG_API_KEY = import.meta.env.VITE_POSTHOG_API_KEY;
-const POSTHOG_HOST = import.meta.env.VITE_POSTHOG_HOST || 'https://app.posthog.com';
+// Pull the library in once the browser is idle so it never competes with first
+// paint or the route chunks.
+const whenIdle = (fn: () => void) =>
+  typeof window.requestIdleCallback === 'function'
+    ? window.requestIdleCallback(fn, { timeout: 2000 })
+    : window.setTimeout(fn, 200);
 
 interface PostHogProviderProps {
   children: React.ReactNode;
@@ -14,30 +18,10 @@ interface PostHogProviderProps {
 
 export const PostHogProvider = ({ children }: PostHogProviderProps) => {
   useEffect(() => {
-    // Only initialize if API key is provided
-    if (POSTHOG_API_KEY) {
-      posthog.init(POSTHOG_API_KEY, {
-        api_host: POSTHOG_HOST,
-        autocapture: true,
-        capture_pageview: true,
-        capture_pageleave: true,
-        loaded: posthog => {
-          if (import.meta.env.DEV) {
-            posthog.debug();
-          }
-        },
-      });
-
-      // Register environment as a super property on all events
-      const environment =
-        import.meta.env.VITE_ENVIRONMENT || (import.meta.env.DEV ? 'development' : 'production');
-      posthog.register({ environment });
-    }
+    whenIdle(() => void initAnalytics());
 
     return () => {
-      if (POSTHOG_API_KEY) {
-        posthog.reset();
-      }
+      posthog.reset();
     };
   }, []);
 

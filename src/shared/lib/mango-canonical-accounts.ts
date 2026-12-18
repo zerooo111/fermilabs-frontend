@@ -1,11 +1,9 @@
-import {
+import type {
   Group,
   MangoAccount,
   MangoClient,
   PerpMarketIndex,
-  Serum3Orders,
   TokenIndex,
-  TokenPosition,
 } from '@blockworks-foundation/mango-v4';
 import { PublicKey } from '@solana/web3.js';
 import type { QueueAccountMeta } from '@/shared/lib/mango-execution-queue';
@@ -16,6 +14,10 @@ import type { QueueAccountMeta } from '@/shared/lib/mango-execution-queue';
 // banks/oracles/perps/serum/fallback section in that exact order — see §4 of the
 // v5 intent format changelog. Returning the wrong order produces a valid signature
 // but the on-chain enqueue will fail health checks.
+//
+// mango-v4 is imported for types only; the two "unset" sentinels it also needs come
+// from a dynamic import() so this module stays out of the entry chunk (it is
+// reachable from the app shell via Header -> widgets -> usePerps).
 export async function buildCanonicalPerpRemainingAccounts(input: {
   client: MangoClient;
   group: Group;
@@ -24,6 +26,7 @@ export async function buildCanonicalPerpRemainingAccounts(input: {
   marketIndex: number;
 }): Promise<QueueAccountMeta[]> {
   const { client, group, mangoAccount, userOwner, marketIndex } = input;
+  const { Serum3Orders, TokenPosition } = await import('@blockworks-foundation/mango-v4');
   const perpMarket = group.getPerpMarketByMarketIndex(marketIndex as PerpMarketIndex);
 
   const tokenPositionIndices = mangoAccount.tokens.map(t => t.tokenIndex);

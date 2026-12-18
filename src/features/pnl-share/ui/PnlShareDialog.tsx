@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { Check, Copy, Download, Link2, Loader2, Share } from 'lucide-react';
 import { XLogo } from '@phosphor-icons/react';
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 import { toast } from '@/shared/ui/toast';
 import { cn } from '@/shared/lib/utils';
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';

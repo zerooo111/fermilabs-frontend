@@ -30,6 +30,12 @@ const versionFile = () => ({
   },
 });
 
+// No manualChunks on purpose. Splitting @coral-xyz/anchor and @solana/web3.js
+// into their own vendor chunks made the two chunks import each other (they share
+// @noble/hashes and friends), and the app died at boot with "Cannot access 'x'
+// before initialization". A manual chunk also acts like an extra entry point, so
+// naming a mostly-lazy package (mango-v4, dockview, the chart) pins all of it to
+// the critical path. Rollup's own splitting keeps those in async chunks already.
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), nodePolyfills(), versionFile()],

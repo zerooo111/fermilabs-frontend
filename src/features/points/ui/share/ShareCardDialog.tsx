@@ -5,7 +5,7 @@
  * /points. The gateway draws the cards from the wallet's live points; the
  * token hides the address.
  */
-import posthog from 'posthog-js';
+import { posthog } from '@/shared/lib/analytics';
 import { landingHref } from '@/shared/lib/domains';
 import {
   Dialog,
