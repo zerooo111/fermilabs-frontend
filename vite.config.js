@@ -65,7 +65,9 @@ const preloadPerpsRoute = () => ({
       visit(page.fileName);
       const hrefs = JSON.stringify([...files].map(fileName => `/${fileName}`));
       const children = `(function(){var p=location.pathname;if(!(p.indexOf('/perps')===0||(p==='/'&&location.hostname==='app.fermi.trade')))return;${hrefs}.forEach(function(h){var l=document.createElement('link');l.rel='modulepreload';l.href=h;document.head.appendChild(l)})})();`;
-      return { html, tags: [{ tag: 'script', children, injectTo: 'head' }] };
+      // First in <head>: an inline script placed after the stylesheet link waits
+      // for the CSS to load before it runs, which delayed the preload by ~0.8 s.
+      return { html, tags: [{ tag: 'script', children, injectTo: 'head-prepend' }] };
     },
   },
 });
