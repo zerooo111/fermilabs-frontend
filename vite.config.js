@@ -30,39 +30,15 @@ const versionFile = () => ({
   },
 });
 
-// The two big vendors the app shell genuinely needs up front, split out of the
-// entry chunk so a deploy doesn't invalidate them. Matched on the resolved
-// module id (pnpm paths keep `node_modules/<name>` as a suffix).
-//
-// Only list libraries that are *already* reachable from the entry statically. A
-// manual chunk behaves like an extra entry point, so naming one that is mostly
-// lazy (mango-v4, dockview, candleframe/lightweight-charts) pins the whole
-// package to the critical path via its one statically reachable module, and
-// pulls shared deps (bs58, axios, buffer-layout) in with it — measured as
-// +400 to +550 kB of first-load JS each. Those three already land in their own
-// async chunks without any help.
-const VENDOR_CHUNKS = [
-  ['@coral-xyz/anchor', 'anchor'],
-  ['@solana/web3.js', 'solana-web3'],
-];
-
+// No manualChunks on purpose. Splitting @coral-xyz/anchor and @solana/web3.js
+// into their own vendor chunks made the two chunks import each other (they share
+// @noble/hashes and friends), and the app died at boot with "Cannot access 'x'
+// before initialization". A manual chunk also acts like an extra entry point, so
+// naming a mostly-lazy package (mango-v4, dockview, the chart) pins all of it to
+// the critical path. Rollup's own splitting keeps those in async chunks already.
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), nodePolyfills(), versionFile()],
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
-          const normalized = id.split('\\').join('/');
-          for (const [match, chunk] of VENDOR_CHUNKS) {
-            if (normalized.includes(`node_modules/${match}`)) return chunk;
-          }
-          return undefined;
-        },
-      },
-    },
-  },
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
   },
