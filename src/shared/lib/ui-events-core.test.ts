@@ -22,7 +22,7 @@ function memory(): KV {
 // Shared by every Collector in this file, like a real random id source.
 let ids = 0;
 
-function setup(overrides: { tab?: KV; browser?: KV } = {}) {
+function setup(overrides: { tab?: KV; browser?: KV; automated?: () => boolean } = {}) {
   const clock = { now: 1_000_000 };
   const queuedCounts: number[] = [];
   const collector = new Collector({
@@ -33,6 +33,7 @@ function setup(overrides: { tab?: KV; browser?: KV } = {}) {
     tab: overrides.tab ?? memory(),
     browser: overrides.browser ?? memory(),
     sessionInfo: () => ({ landing: '/perps' }),
+    automated: overrides.automated,
     onQueued: count => queuedCounts.push(count),
   });
   return { collector, clock, queuedCounts };
@@ -134,6 +135,26 @@ describe('Collector', () => {
     const batch = collector.drain()[0];
     expect(batch.wallet).toBe('walletA');
     expect(batch).not.toHaveProperty('auth');
+  });
+
+  it('flags every batch from a scripted browser, and none from a person', () => {
+    const person = setup();
+    person.collector.track('x');
+    expect(person.collector.drain()[0]).not.toHaveProperty('automated');
+
+    const scripted = setup({ automated: () => true });
+    for (let i = 0; i < MAX_BATCH_EVENTS + 1; i++) scripted.collector.track('x');
+    const batches = scripted.collector.drain();
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.every(batch => batch.automated === true)).toBe(true);
+
+    const broken = setup({
+      automated: () => {
+        throw new Error('navigator blocked');
+      },
+    });
+    broken.collector.track('x');
+    expect(broken.collector.drain()[0]).not.toHaveProperty('automated');
   });
 
   it('splits a long queue into batches the gateway accepts', () => {
