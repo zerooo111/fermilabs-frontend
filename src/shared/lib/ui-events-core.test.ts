@@ -6,6 +6,7 @@ import {
   cleanProps,
   compilePatterns,
   describeError,
+  isExtensionError,
   routePattern,
   safeStorage,
   type KV,
@@ -272,6 +273,47 @@ describe('describeError', () => {
     });
     expect(props.kind).toBe('tx');
     expect((props.message as string).length).toBe(500);
+  });
+});
+
+describe('isExtensionError', () => {
+  const origin = 'https://app.fermi.trade';
+
+  it('drops an error raised inside an extension script', () => {
+    // The real report this rule was written for: a wallet extension injecting itself.
+    const stack = [
+      'TypeError: Cannot redefine property: ethereum',
+      '    at Object.defineProperty (<anonymous>)',
+      '    at t.inject (chrome-extension://bfnaelmomeimhlpmgjnjophhpkkoljpa/evmAsk.js:76:5259)',
+    ].join('\n');
+    expect(
+      isExtensionError(
+        stack,
+        'chrome-extension://bfnaelmomeimhlpmgjnjophhpkkoljpa/evmAsk.js',
+        origin
+      )
+    ).toBe(true);
+    // The browser names the script even when the thrown value has no stack.
+    expect(isExtensionError(undefined, 'moz-extension://2f1c/content.js', origin)).toBe(true);
+    expect(
+      isExtensionError('Error: x\n    at webkit-masked-url://hidden/:1:2', undefined, origin)
+    ).toBe(true);
+  });
+
+  it('keeps our own errors', () => {
+    const ours = `Error: No markets found!\n    at loadMarkets (${origin}/assets/index-DXtX8DW6.js:50:17359)`;
+    expect(isExtensionError(ours, `${origin}/assets/index-DXtX8DW6.js`, origin)).toBe(false);
+    expect(isExtensionError(undefined, undefined, origin)).toBe(false);
+    expect(isExtensionError('Error: plain, no frames', '', origin)).toBe(false);
+  });
+
+  it('keeps an extension error that came through a call we made', () => {
+    const stack = [
+      'Error: User rejected the request.',
+      '    at sign (chrome-extension://bfnaelmomeimhlpmgjnjophhpkkoljpa/contentScript.js:2:100)',
+      `    at placeOrder (${origin}/assets/perps-B81x.js:12:3391)`,
+    ].join('\n');
+    expect(isExtensionError(stack, undefined, origin)).toBe(false);
   });
 });
 

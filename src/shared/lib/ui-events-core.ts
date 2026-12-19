@@ -164,6 +164,29 @@ export function describeError(report: ErrorReport): Record<string, unknown> {
   };
 }
 
+/** Script URLs that belong to a browser extension (Safari hides its own behind the last one). */
+const EXTENSION_URL =
+  /\b(?:chrome|moz|safari-web|safari|ms-browser)-extension:\/\/|webkit-masked-url:\/\//i;
+
+/**
+ * Whether an uncaught error came from a browser extension's own script and
+ * never passed through our code: a wallet extension failing to inject itself,
+ * a password manager tripping over the page. Those say nothing about the app.
+ * An extension error that surfaces through a call we made has our frames in
+ * its stack and is kept.
+ *
+ * `source` is the script the browser blames (`ErrorEvent.filename`), `origin`
+ * is the page's own origin.
+ */
+export function isExtensionError(
+  stack: string | undefined,
+  source: string | undefined,
+  origin: string
+): boolean {
+  const where = `${source ?? ''}\n${stack ?? ''}`;
+  return EXTENSION_URL.test(where) && !(origin && where.includes(origin));
+}
+
 interface StoredSession {
   id: string;
   seq: number;

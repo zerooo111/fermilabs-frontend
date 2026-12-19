@@ -19,7 +19,7 @@ import { CaretDown, CircleNotch, Warning, XCircle } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { TabActive, TabHover, TabStrip, useTabStripItem } from '@/shared/ui/tab-strip';
+import { TabActive, TabHover, TabLabel, TabStrip, useTabStripItem } from '@/shared/ui/tab-strip';
 import { calculatePerpMargin } from '@/shared/lib/margin-calculator';
 import { typeInto } from '@/shared/ui/number-input/step';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
@@ -257,7 +257,7 @@ function SideItem({ value, active }: { value: OrderSide; active: boolean }) {
             : 'bg-danger/15 shadow-[inset_0_-2px_0_0_var(--color-danger)]'
         )}
       />
-      {buy ? 'Buy / Long' : 'Sell / Short'}
+      <TabLabel>{buy ? 'Buy / Long' : 'Sell / Short'}</TabLabel>
     </SegmentedControlItem>
   );
 }
@@ -276,7 +276,7 @@ function OrderTypeItem({ value }: { value: OrderType }) {
     >
       <TabHover show={item.isHovered} stripId={item.stripId} />
       <TabActive show={item.isActive} stripId={item.stripId} />
-      {value}
+      <TabLabel>{value}</TabLabel>
     </SegmentedControlItem>
   );
 }
