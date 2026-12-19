@@ -12,7 +12,8 @@
  *   </TabStrip>
  *
  * Or, for custom markup, wrap your own button with `useTabStripItem(value)`
- * and render <TabHover /> and <TabActive /> inside it.
+ * and render <TabHover />, <TabActive /> and the label in a <TabLabel />
+ * inside it.
  */
 import {
   createContext,
@@ -135,6 +136,18 @@ export function TabActive({
   );
 }
 
+/**
+ * Wraps a tab's label. The indicators above come and go in front of it, and
+ * React places each new one "before the next sibling". If that sibling is a
+ * bare text node, a page translator (Chrome's built-in one, for a start) has
+ * replaced it with a <font> element by then, the insert throws, and the whole
+ * page falls to the error boundary. An element of ours stays where React left
+ * it. `contents` keeps the layout exactly as if the wrapper weren't there.
+ */
+export function TabLabel({ children }: { children: ReactNode }) {
+  return <span className="contents">{children}</span>;
+}
+
 interface TabStripItemProps extends Omit<HTMLAttributes<HTMLButtonElement>, 'onSelect'> {
   value: string;
   active?: boolean;
@@ -171,7 +184,7 @@ export function TabStripItem({
     >
       <TabHover show={item.isHovered} stripId={item.stripId} />
       <TabActive show={isActive} stripId={item.stripId} className={activeClassName} />
-      {children}
+      <TabLabel>{children}</TabLabel>
     </button>
   );
 }

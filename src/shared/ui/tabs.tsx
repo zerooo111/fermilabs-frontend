@@ -2,7 +2,14 @@ import * as React from 'react';
 import { Tabs as TabsRoot, TabsList as TabsListPart, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 
 import { cn } from '@/lib/utils';
-import { TabActive, TabHover, TabStrip, useTabStripItem, useTabStripReset } from './tab-strip';
+import {
+  TabActive,
+  TabHover,
+  TabLabel,
+  TabStrip,
+  useTabStripItem,
+  useTabStripReset,
+} from './tab-strip';
 
 type WithClassName<P> = Omit<P, 'className'> & { className?: string };
 
@@ -77,7 +84,7 @@ function TabsTrigger({
     >
       <TabHover show={item.isHovered} stripId={item.stripId} />
       <TabActive show={item.isActive} stripId={item.stripId} />
-      {children}
+      <TabLabel>{children}</TabLabel>
     </TabsTab>
   );
 }

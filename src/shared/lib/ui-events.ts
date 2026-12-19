@@ -10,7 +10,13 @@
  * itself off for the page load after repeated failures.
  */
 import { config } from '@/shared/config/constants';
-import { Collector, safeStorage, type Batch, type ErrorReport } from './ui-events-core';
+import {
+  Collector,
+  isExtensionError,
+  safeStorage,
+  type Batch,
+  type ErrorReport,
+} from './ui-events-core';
 
 /**
  * On in production builds. `VITE_UI_ANALYTICS=off` turns it off everywhere;
@@ -148,6 +154,10 @@ function flush(mode: 'fetch' | 'beacon' = 'fetch'): void {
   }
 }
 
+function stackOf(thrown: unknown): string | undefined {
+  return thrown instanceof Error ? thrown.stack : undefined;
+}
+
 /** Page-load timings, reported once when the page is first hidden. */
 function watchPerformance(): () => Record<string, number> {
   const timings: Record<string, number> = {};
@@ -197,6 +207,7 @@ export function startUiEvents(): void {
       // Failed <img>/<script> loads also arrive here, with no `error`; and
       // "Script error." is a cross-origin script hiding its details.
       if (!(event instanceof ErrorEvent) || event.message === 'Script error.') return;
+      if (isExtensionError(stackOf(event.error), event.filename, window.location.origin)) return;
       uiEvents.trackError({
         kind: 'window',
         error: event.error ?? event.message,
@@ -206,6 +217,7 @@ export function startUiEvents(): void {
       });
     });
     window.addEventListener('unhandledrejection', event => {
+      if (isExtensionError(stackOf(event.reason), undefined, window.location.origin)) return;
       uiEvents.trackError({ kind: 'promise', error: event.reason });
     });
 

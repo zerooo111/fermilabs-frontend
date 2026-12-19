@@ -10,7 +10,7 @@ import { PerpsTimeframe, PerpsPriceSource } from '@/features/chart/lib/perps-cha
 import { CHART_TYPES, type ChartType } from 'candleframe/core';
 import { CHART_TYPE_ICONS } from '@/features/chart/lib/chart-type-icons';
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
-import { TabStrip, TabHover, TabActive, useTabStripItem } from '@/shared/ui/tab-strip';
+import { TabStrip, TabHover, TabActive, TabLabel, useTabStripItem } from '@/shared/ui/tab-strip';
 import { Toolbar, ToolbarButton, ToolbarSeparator } from '@/shared/ui/toolbar';
 import { cn } from '@/lib/utils';
 import {
@@ -78,7 +78,7 @@ function TimeframeItem({
     >
       <TabHover show={item.isHovered} stripId={item.stripId} />
       <TabActive show={active} stripId={item.stripId} className="inset-0 h-auto -z-10 bg-rock/10" />
-      {label}
+      <TabLabel>{label}</TabLabel>
     </SegmentedControlItem>
   );
 }
