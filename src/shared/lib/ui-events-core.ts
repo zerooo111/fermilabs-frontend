@@ -187,6 +187,45 @@ export function isExtensionError(
   return EXTENSION_URL.test(where) && !(origin && where.includes(origin));
 }
 
+/** Clicks on one spot this close together in time and space are one burst. */
+export const RAGE_WINDOW_MS = 1000;
+const RAGE_RADIUS_PX = 40;
+/** This many clicks in a burst is someone hammering on something. */
+export const RAGE_CLICKS = 3;
+
+/**
+ * Spots repeated clicking on the same thing: a control that looks broken, or
+ * slow, or not a control at all. Feed it every click; it answers once per
+ * burst, on the click that makes it one, with how many clicks there were.
+ */
+export class RageClicks {
+  private target: string | undefined;
+  private times: number[] = [];
+  private x = 0;
+  private y = 0;
+  private reported = false;
+
+  click(target: string, x: number, y: number, now: number): number | null {
+    const sameSpot =
+      target === this.target &&
+      Math.abs(x - this.x) <= RAGE_RADIUS_PX &&
+      Math.abs(y - this.y) <= RAGE_RADIUS_PX;
+    const last = this.times[this.times.length - 1];
+    if (!sameSpot || last === undefined || now - last > RAGE_WINDOW_MS) {
+      this.target = target;
+      this.times = [];
+      this.reported = false;
+    }
+    this.x = x;
+    this.y = y;
+    this.times.push(now);
+    this.times = this.times.filter(t => now - t <= RAGE_WINDOW_MS);
+    if (this.reported || this.times.length < RAGE_CLICKS) return null;
+    this.reported = true;
+    return this.times.length;
+  }
+}
+
 interface StoredSession {
   id: string;
   seq: number;

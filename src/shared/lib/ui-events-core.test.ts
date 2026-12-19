@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   Collector,
   MAX_BATCH_EVENTS,
+  RAGE_CLICKS,
+  RAGE_WINDOW_MS,
+  RageClicks,
   SESSION_IDLE_MS,
   cleanProps,
   compilePatterns,
@@ -273,6 +276,50 @@ describe('describeError', () => {
     });
     expect(props.kind).toBe('tx');
     expect((props.message as string).length).toBe(500);
+  });
+});
+
+describe('RageClicks', () => {
+  it('reports a burst of clicks on one thing, once', () => {
+    const rage = new RageClicks();
+    expect(rage.click('button: Deposit', 100, 100, 0)).toBeNull();
+    expect(rage.click('button: Deposit', 102, 99, 200)).toBeNull();
+    expect(rage.click('button: Deposit', 101, 101, 400)).toBe(RAGE_CLICKS);
+    // Still hammering: the same burst, not a new report per click.
+    expect(rage.click('button: Deposit', 101, 101, 600)).toBeNull();
+    expect(rage.click('button: Deposit', 101, 101, 800)).toBeNull();
+  });
+
+  it('starts over after a pause, on another target, or somewhere else', () => {
+    const rage = new RageClicks();
+    rage.click('button: Deposit', 100, 100, 0);
+    rage.click('button: Deposit', 100, 100, 200);
+    expect(rage.click('button: Deposit', 100, 100, 200 + RAGE_WINDOW_MS + 1)).toBeNull();
+
+    rage.click('button: Deposit', 100, 100, 5000);
+    rage.click('button: Deposit', 100, 100, 5100);
+    expect(rage.click('button: Withdraw', 100, 100, 5200)).toBeNull();
+
+    // A stepper clicked three times quickly in three places is not rage.
+    rage.click('td', 10, 10, 9000);
+    rage.click('td', 200, 10, 9100);
+    expect(rage.click('td', 400, 10, 9200)).toBeNull();
+  });
+
+  it('reports again for a new burst', () => {
+    const rage = new RageClicks();
+    for (const t of [0, 100, 200]) rage.click('a: Docs', 5, 5, t);
+    const later = 60_000;
+    expect(rage.click('a: Docs', 5, 5, later)).toBeNull();
+    expect(rage.click('a: Docs', 5, 5, later + 100)).toBeNull();
+    expect(rage.click('a: Docs', 5, 5, later + 200)).toBe(RAGE_CLICKS);
+  });
+
+  it('ignores slow, deliberate clicking', () => {
+    const rage = new RageClicks();
+    for (const t of [0, 700, 1400, 2100, 2800]) {
+      expect(rage.click('button: +', 5, 5, t)).toBeNull();
+    }
   });
 });
 

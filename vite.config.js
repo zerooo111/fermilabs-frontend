@@ -84,6 +84,13 @@ export default defineConfig({
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
   },
+  build: {
+    // Publishes a .map next to every script without pointing the script at it,
+    // so browsers don't download them. The gateway fetches them to turn the
+    // minified stacks in our error reports back into files and lines
+    // (fermi-api-gateway/src/ui_symbolicate.rs). The source is public anyway.
+    sourcemap: 'hidden',
+  },
   server: {
     host: '0.0.0.0',
     port: 8070,
