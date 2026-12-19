@@ -4,6 +4,7 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './app';
 import { hideBootSplash } from '@/shared/lib/boot-splash';
+import { startUiEvents } from '@/shared/lib/ui-events';
 import './index.css';
 
 // A lazy chunk fails to load when a tab outlives a deploy (the chunk's hashed
@@ -23,6 +24,9 @@ window.addEventListener('vite:preloadError', event => {
   event.preventDefault();
   window.location.reload();
 });
+
+// Before the first render, so errors while the app boots are reported too.
+startUiEvents();
 
 createRoot(document.getElementById('root')!).render(<App />);
 

@@ -6,8 +6,13 @@
  * `import('posthog-js')` and hands out a `posthog` stand-in with the same call
  * style. Calls made before the library lands are queued and replayed, so call
  * sites stay plain `posthog.capture(...)` statements.
+ *
+ * Every call also goes to our own analytics (`ui-events.ts`), which is taking
+ * over from PostHog. Both run side by side until their counts agree; after
+ * that the PostHog half of this file goes away and the call sites stay.
  */
 import type { PostHog } from 'posthog-js';
+import { uiEvents } from './ui-events';
 
 const POSTHOG_API_KEY: string | undefined = import.meta.env.VITE_POSTHOG_API_KEY;
 const POSTHOG_HOST = import.meta.env.VITE_POSTHOG_HOST || 'https://app.posthog.com';
@@ -72,8 +77,31 @@ export function initAnalytics(): Promise<void> {
 
 /** The subset of the posthog API this app calls. */
 export const posthog = {
-  capture: (...args: Parameters<PostHog['capture']>) => enqueue(ph => ph.capture(...args)),
-  identify: (...args: Parameters<PostHog['identify']>) => enqueue(ph => ph.identify(...args)),
+  capture: (...args: Parameters<PostHog['capture']>) => {
+    uiEvents.track(args[0], args[1]);
+    enqueue(ph => ph.capture(...args));
+  },
+  /** The id is the connected wallet's address (see ConnectWallet). */
+  identify: (...args: Parameters<PostHog['identify']>) => {
+    uiEvents.setWallet(args[0]);
+    enqueue(ph => ph.identify(...args));
+  },
   register: (...args: Parameters<PostHog['register']>) => enqueue(ph => ph.register(...args)),
-  reset: (...args: Parameters<PostHog['reset']>) => enqueue(ph => ph.reset(...args)),
+  reset: (...args: Parameters<PostHog['reset']>) => {
+    uiEvents.setWallet(null);
+    enqueue(ph => ph.reset(...args));
+  },
 };
+
+/**
+ * Reports a caught error with its stack. `kind` says where it was caught:
+ * `boundary` (React), `api` (a failed gateway call), `tx` (a failed
+ * transaction). Uncaught errors and rejections are picked up on their own.
+ */
+export function captureError(
+  kind: 'boundary' | 'api' | 'tx',
+  error: unknown,
+  extra?: Record<string, unknown>
+): void {
+  uiEvents.trackError({ kind, error, extra });
+}

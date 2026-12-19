@@ -21,6 +21,8 @@ interface ImportMetaEnv {
   readonly VITE_VAULTS_GATEWAY_URL?: string;
   /** "privy" logs in through Privy; anything else connects wallets directly. */
   readonly VITE_AUTH_PROVIDER?: string;
+  /** Our own analytics: on in production builds; "off" disables, "dev" enables it in `pnpm dev`. */
+  readonly VITE_UI_ANALYTICS?: string;
 }
 
 interface ImportMeta {
