@@ -3,6 +3,7 @@ import { toast } from '@/shared/ui/toast';
 import axios from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
 import { posthog } from '@/shared/lib/analytics';
+import { sessionHeaders } from '@/shared/lib/ui-events';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
 import bs58 from 'bs58';
@@ -953,7 +954,7 @@ export function usePerps() {
     if (!walletAuthToken) {
       throw new Error('Access not granted. Please complete wallet sign-in.');
     }
-    const relayHeaders = { 'x-wallet-auth': walletAuthToken } as const;
+    const relayHeaders = { 'x-wallet-auth': walletAuthToken, ...sessionHeaders() };
     let relayResponse;
     for (let attempt = 0; attempt <= RELAY_DUPLICATE_SEQUENCE_RETRIES; attempt += 1) {
       try {

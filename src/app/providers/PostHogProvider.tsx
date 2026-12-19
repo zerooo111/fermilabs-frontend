@@ -4,6 +4,12 @@
  */
 import { useEffect } from 'react';
 import { initAnalytics, posthog } from '@/shared/lib/analytics';
+import { uiEvents } from '@/shared/lib/ui-events';
+import { getWalletAuthToken } from '@/features/access-gate';
+
+// Our own analytics sends the wallet's session token with its events, which is
+// how the gateway knows the wallet on them is real and not just claimed.
+uiEvents.setAuthSource(getWalletAuthToken);
 
 // Pull the library in once the browser is idle so it never competes with first
 // paint or the route chunks.

@@ -4,7 +4,7 @@
  */
 import { Component, ReactNode, ErrorInfo } from 'react';
 import { toast } from '@/shared/ui/toast';
-import { posthog } from '@/shared/lib/analytics';
+import { captureError, posthog } from '@/shared/lib/analytics';
 import { hideBootSplash } from '@/shared/lib/boot-splash';
 
 interface ErrorBoundaryProps {
@@ -41,6 +41,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     posthog.capture('error_boundary_triggered', {
       error_message: error.message,
       error_name: error.name,
+    });
+    captureError('boundary', error, {
+      component_stack: errorInfo.componentStack?.slice(0, 1500),
     });
   }
 
