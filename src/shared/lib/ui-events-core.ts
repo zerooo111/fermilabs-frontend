@@ -33,6 +33,8 @@ export interface Batch {
   auth?: string;
   release: string;
   sent_at: number;
+  /** A script is driving this browser; the gateway files the batch under bots. */
+  automated?: true;
   events: WireEvent[];
 }
 
@@ -54,6 +56,8 @@ export interface CollectorDeps {
   browser: KV;
   /** Extra props for `session_start` (referrer, viewport, ...). */
   sessionInfo?: () => Record<string, unknown>;
+  /** Whether a script is driving the browser (`navigator.webdriver`). */
+  automated?: () => boolean;
   /** Called when an event is queued, so the page can schedule a flush. */
   onQueued?: (queued: number) => void;
 }
@@ -243,6 +247,13 @@ export class Collector {
       }
     }
 
+    let automated = false;
+    try {
+      automated = this.deps.automated?.() === true;
+    } catch {
+      automated = false;
+    }
+
     const batches: Batch[] = [];
     for (let i = 0; i < events.length; i += MAX_BATCH_EVENTS) {
       batches.push({
@@ -253,6 +264,7 @@ export class Collector {
         ...(auth ? { auth } : {}),
         release: this.deps.release,
         sent_at: this.deps.now(),
+        ...(automated ? { automated: true as const } : {}),
         events: events.slice(i, i + MAX_BATCH_EVENTS),
       });
     }

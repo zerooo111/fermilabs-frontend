@@ -42,6 +42,15 @@ function newId(): string {
   }
 }
 
+/**
+ * True in a browser driven by Playwright, Puppeteer, Selenium and the like.
+ * Such visits are tests and scrapers, and the gateway keeps them out of the
+ * numbers about people.
+ */
+function automated(): boolean {
+  return navigator.webdriver === true;
+}
+
 /** What we know about a visit when it begins. No query strings: they can carry codes. */
 function sessionInfo(): Record<string, unknown> {
   const info: Record<string, unknown> = {
@@ -50,6 +59,7 @@ function sessionInfo(): Record<string, unknown> {
     language: navigator.language,
     touch: navigator.maxTouchPoints > 0,
   };
+  if (automated()) info.webdriver = true;
   try {
     info.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (document.referrer) {
@@ -80,6 +90,7 @@ const collector: Collector | undefined = ENABLED
       tab: safeStorage(() => window.sessionStorage),
       browser: safeStorage(() => window.localStorage),
       sessionInfo,
+      automated,
       onQueued: queued => {
         if (disabled) return;
         if (queued >= FLUSH_AT_EVENTS) flush();
