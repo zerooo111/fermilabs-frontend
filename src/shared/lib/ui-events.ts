@@ -12,6 +12,7 @@
 import { config } from '@/shared/config/constants';
 import {
   Collector,
+  RageClicks,
   isExtensionError,
   safeStorage,
   type Batch,
@@ -154,6 +155,29 @@ function flush(mode: 'fetch' | 'beacon' = 'fetch'): void {
   }
 }
 
+const CONTROLS =
+  'button, a, input, select, textarea, label, summary, [role="button"], [role="tab"], [role="menuitem"], [role="radio"], [role="checkbox"], [role="switch"], [role="option"]';
+
+/**
+ * A short name for what was clicked: `button: Deposit`, `a: Docs`,
+ * `div#chart`. Only a control's own label is read, never what a user typed
+ * and never the text of ordinary content (balances, addresses).
+ */
+function describeTarget(target: EventTarget | null): string | undefined {
+  if (!(target instanceof Element)) return undefined;
+  const control = target.closest(CONTROLS);
+  if (control) {
+    const tag = control.getAttribute('role') ?? control.tagName.toLowerCase();
+    const typed = control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement;
+    const text = control.getAttribute('aria-label') ?? (typed ? control.name : control.textContent);
+    const label = (text ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    return label ? `${tag}: ${label}` : tag;
+  }
+  const tag = target.tagName.toLowerCase();
+  const id = target.id || target.getAttribute('data-testid');
+  return id ? `${tag}#${id.slice(0, 40)}` : tag;
+}
+
 function stackOf(thrown: unknown): string | undefined {
   return thrown instanceof Error ? thrown.stack : undefined;
 }
@@ -221,12 +245,30 @@ export function startUiEvents(): void {
       uiEvents.trackError({ kind: 'promise', error: event.reason });
     });
 
+    const rage = new RageClicks();
+    document.addEventListener(
+      'click',
+      event => {
+        try {
+          const target = describeTarget(event.target);
+          if (!target) return;
+          const clicks = rage.click(target, event.clientX, event.clientY, Date.now());
+          if (clicks) uiEvents.track('rage_click', { target, clicks });
+        } catch {
+          // Never let this get in the way of the click itself.
+        }
+      },
+      { capture: true, passive: true }
+    );
+
     const readPerformance = watchPerformance();
     let reportedPerformance = false;
     const onHidden = () => {
       if (!reportedPerformance) {
         reportedPerformance = true;
-        uiEvents.track('page_performance', readPerformance());
+        // `landing`: the page these timings are for, which is not the page
+        // the tab happens to be on when it is hidden.
+        uiEvents.track('page_performance', { ...readPerformance(), landing: landingRoute });
       }
       flush('beacon');
     };
@@ -240,9 +282,14 @@ export function startUiEvents(): void {
   }
 }
 
+/** The route of this page load's first pageview. */
+let landingRoute: string | undefined;
+let currentRoute: string | undefined;
+
 export const uiEvents = {
   track(name: string, props?: unknown): void {
     if (disabled) return;
+    if (name === 'pageview') landingRoute ??= currentRoute;
     try {
       collector?.track(name, props);
     } catch {
@@ -259,6 +306,7 @@ export const uiEvents = {
   },
   /** The route pattern attached to events from now on. */
   setRoute(pattern: string): void {
+    currentRoute = pattern;
     collector?.setRoute(pattern);
   },
   setWallet(wallet: string | null | undefined): void {
