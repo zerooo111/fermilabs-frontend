@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { marketRiskLimits } from './useOrderForm';
+import { marketRiskForTier, marketRiskLimits } from './useOrderForm';
+import type { ServerConfigMarket, ServerMarginPolicy } from '@/entities/server';
 
 // Weights exactly as prod /config reports them (f32 values widened to I80F48).
 const weights = (initAsset: string, initLiab: string) => ({
@@ -31,5 +32,59 @@ describe('marketRiskLimits', () => {
 
   it('falls back without weights', () => {
     expect(marketRiskLimits(undefined).maxLeverage).toBe(5);
+  });
+});
+
+// /config's two tiers for SOL-PERP: standard 20x, whitelisted 40x.
+const market = (extra: Partial<ServerConfigMarket> = {}): ServerConfigMarket => ({
+  market_index: 0,
+  name: 'SOL-PERP',
+  execution_queue: { address: 'queue' },
+  risk: weights('0.95', '1.05'),
+  ...extra,
+});
+
+const policy: ServerMarginPolicy = {
+  status: 'ok',
+  tiers: {
+    standard: { market_risk_key: 'risk', max_account_leverage: '20' },
+    whitelisted: { market_risk_key: 'risk_whitelisted', max_account_leverage: '20' },
+  },
+};
+
+describe('marketRiskForTier', () => {
+  const whitelisted = market({
+    risk_whitelisted: weights('0.97500002384185791016', '1.02499997615814208984'),
+  });
+
+  it('reads risk_whitelisted for the whitelisted tier', () => {
+    expect(
+      marketRiskLimits(marketRiskForTier(whitelisted, policy, 'whitelisted')).maxLeverage
+    ).toBe(40);
+  });
+
+  it('reads risk for the standard tier', () => {
+    expect(marketRiskLimits(marketRiskForTier(whitelisted, policy, 'standard')).maxLeverage).toBe(
+      20
+    );
+  });
+
+  it('falls back to risk without a margin_policy', () => {
+    expect(
+      marketRiskLimits(marketRiskForTier(whitelisted, undefined, 'whitelisted')).maxLeverage
+    ).toBe(20);
+  });
+
+  it('falls back to risk when the market has no block for the tier', () => {
+    expect(marketRiskLimits(marketRiskForTier(market(), policy, 'whitelisted')).maxLeverage).toBe(
+      20
+    );
+  });
+
+  it('falls back to the default without any weights', () => {
+    const bare = market({ risk: undefined });
+    expect(marketRiskForTier(bare, policy, 'whitelisted')).toBeUndefined();
+    expect(marketRiskLimits(marketRiskForTier(bare, policy, 'whitelisted')).maxLeverage).toBe(5);
+    expect(marketRiskLimits(marketRiskForTier(undefined, policy, 'standard')).maxLeverage).toBe(5);
   });
 });

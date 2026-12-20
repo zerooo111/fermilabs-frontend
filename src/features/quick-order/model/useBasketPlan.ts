@@ -14,10 +14,10 @@ import { useAtomValue } from 'jotai';
 import { accountMetricsAtom } from '@/shared/api/sse-atoms';
 import { calculatePerpMargin } from '@/shared/lib/margin-calculator';
 import { uiBaseToLots } from '@/shared/lib/mango-execution-queue';
-import { serverConfigAtom } from '@/entities/server';
+import { serverConfigAtom, useMarginTier } from '@/entities/server';
 import { useMarketTradingStates, intakeBlockedReason } from '@/entities/market';
 import { useFeeStatus } from '@/features/fee-credit';
-import { marketRiskLimits } from '@/features/order-placement/lib/useOrderForm';
+import { marketRiskForTier, marketRiskLimits } from '@/features/order-placement/lib/useOrderForm';
 import { useOneClick } from '@/features/one-click';
 import { usePerpAccountSlots } from '@/features/order-placement/lib/usePerpAccountSlots';
 import { basketPerpSlotProblem } from '@/features/order-placement/lib/rwaOrderRules';
@@ -76,6 +76,7 @@ function legMargin(
 export function useBasketPlan(legs: QuickOrderLeg[], markets: QuickOrderMarketInfo[]): BasketPlan {
   const { publicKey } = useWallet();
   const serverConfig = useAtomValue(serverConfigAtom);
+  const marginTier = useMarginTier();
   const accountMetrics = useAtomValue(accountMetricsAtom);
   const feeStatus = useFeeStatus();
   const { intentSigner } = useOneClick();
@@ -89,7 +90,11 @@ export function useBasketPlan(legs: QuickOrderLeg[], markets: QuickOrderMarketIn
   return useMemo(() => {
     const planned = legs.map<BasketLegPlan>(leg => {
       const info = markets.find(m => m.id === leg.market.id);
-      const risk = serverConfig?.markets.find(m => m.market_index === Number(leg.market.id))?.risk;
+      const risk = marketRiskForTier(
+        serverConfig?.markets.find(m => m.market_index === Number(leg.market.id)),
+        serverConfig?.margin_policy,
+        marginTier
+      );
       const { maxLeverage } = marketRiskLimits(risk);
 
       if (!info) {
@@ -200,6 +205,7 @@ export function useBasketPlan(legs: QuickOrderLeg[], markets: QuickOrderMarketIn
     legs,
     markets,
     serverConfig,
+    marginTier,
     tradingStates,
     publicKey,
     freeCollateral,
