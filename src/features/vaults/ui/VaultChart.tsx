@@ -36,6 +36,7 @@ export function VaultChart({
   formatValue,
   height,
   minimal = false,
+  intraday = false,
 }: {
   data: { time: number; value: number; muted?: boolean; gap?: boolean }[];
   /** A grey dashed line for data that isn't the vault's own. */
@@ -46,6 +47,8 @@ export function VaultChart({
   height?: number;
   /** Hides both axes, for small preview charts. */
   minimal?: boolean;
+  /** Shows the time of day on the axis and crosshair, for points closer than a day apart. */
+  intraday?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -89,6 +92,8 @@ export function VaultChart({
         borderVisible: false,
         fixLeftEdge: true,
         fixRightEdge: true,
+        timeVisible: intraday,
+        secondsVisible: false,
       },
       crosshair: {
         mode: 1,
@@ -155,7 +160,7 @@ export function VaultChart({
       seriesRef.current = null;
       referenceRef.current = null;
     };
-  }, [mode, minimal]);
+  }, [mode, minimal, intraday]);
 
   useEffect(() => {
     if (!seriesRef.current || !chartRef.current) return;
@@ -181,7 +186,7 @@ export function VaultChart({
       (reference ?? []).map(p => ({ time: p.time as UTCTimestamp, value: p.value }))
     );
     chartRef.current.timeScale().fitContent();
-  }, [data, reference, mode, minimal]);
+  }, [data, reference, mode, minimal, intraday]);
 
   return <div ref={containerRef} style={{ height: height ?? '100%' }} className="w-full" />;
 }
