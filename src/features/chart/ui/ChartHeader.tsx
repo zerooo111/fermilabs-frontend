@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import { MarketSelector } from '@/features/market-selector';
 import { MarketSessionBadge } from '@/features/market-status';
+import { FundingCell } from '@/features/funding-history';
 import { cn } from '@/lib/utils';
 import { useSelectedMarket } from '@/entities/market';
 import { useAtomValue } from 'jotai';
@@ -107,23 +108,12 @@ function ChartHeaderComponent({ selectedMarketId, onMarketSelect, latestPrice }:
           })()}
         </div>
 
-        <div className="flex flex-col justify-center px-3 h-full">
-          <span className="text-[11px] leading-none whitespace-nowrap text-rock/55">
-            24h Funding
-          </span>
-          <span
-            className={cn(
-              'font-mono text-sm leading-tight tabular-nums',
-              marketStats?.funding_rate && marketStats.funding_rate > 0
-                ? 'text-danger'
-                : 'text-rock'
-            )}
-          >
-            {marketStats?.funding_rate !== undefined
-              ? `${marketStats.funding_rate.toFixed(4)}%`
-              : '0.0000%'}
-          </span>
-        </div>
+        {/* 24h funding; opens the funding history panel. */}
+        <FundingCell
+          marketId={selectedMarket.uuid}
+          marketName={selectedMarket.name}
+          dailyPct={marketStats?.funding_rate}
+        />
 
         {/* Open Interest */}
         <div className="flex flex-col justify-center px-3 h-full">

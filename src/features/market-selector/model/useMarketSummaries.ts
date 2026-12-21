@@ -17,8 +17,8 @@ import { mapV2MetaToMetrics } from '@/shared/api/v2-adapter';
 import { fetchV2Volume24h, VOLUME_24H_QUERY_KEY } from '@/shared/hooks/useVolume24h';
 import { quoteLotsToUi } from '@/shared/lib/mango-sdk-conversions';
 import { fetchPerpsCandles, processPerpsCandleData } from '@/features/chart/lib/perps-chart';
-import { marketRiskLimits } from '@/features/order-placement/lib/useOrderForm';
-import { serverConfigAtom } from '@/entities/server';
+import { marketRiskForTier, marketRiskLimits } from '@/features/order-placement/lib/useOrderForm';
+import { serverConfigAtom, useMarginTier } from '@/entities/server';
 import { marketListing, marketNameToSlug, type Market } from '@/entities/market';
 
 export interface MarketSummary {
@@ -54,6 +54,7 @@ const PREFETCH_DELAY_MS = 2_500;
 /** `polling`: keep the numbers live (the selector is open). */
 export function useMarketSummaries(markets: Market[], polling: boolean) {
   const serverConfig = useAtomValue(serverConfigAtom);
+  const marginTier = useMarginTier();
 
   const [prefetch, setPrefetch] = useState(false);
   useEffect(() => {
@@ -136,9 +137,11 @@ export function useMarketSummaries(markets: Market[], polling: boolean) {
       const hasFunding = metaQuery.data?.markets.some(
         m => m.market === market.uuid && 'funding_rate_daily' in m.meta
       );
-      const risk = serverConfig?.markets.find(
-        m => m.market_index === parseInt(market.uuid, 10)
-      )?.risk;
+      const risk = marketRiskForTier(
+        serverConfig?.markets.find(m => m.market_index === parseInt(market.uuid, 10)),
+        serverConfig?.margin_policy,
+        marginTier
+      );
       const listing = marketListing(market.name);
 
       return {
@@ -168,7 +171,7 @@ export function useMarketSummaries(markets: Market[], polling: boolean) {
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [markets, metaQuery.data, volumeQuery.data, serverConfig, candlesVersion]);
+  }, [markets, metaQuery.data, volumeQuery.data, serverConfig, marginTier, candlesVersion]);
 
   return {
     summaries,
