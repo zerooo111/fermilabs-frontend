@@ -107,6 +107,7 @@ export const API_ROUTES_V2 = {
   trades: '/v2/trades/{marketId}',
   candles: '/v2/candles/{marketId}',
   stats_volume_24h: '/v2/stats/volume/24h',
+  funding: '/v2/funding/{marketId}',
   events: '/v2/events/{marketId}',
   snapshot_and_stream: '/v2/events/snapshot-and-stream/{marketId}',
   stream_frontend: '/v2/stream/frontend/{marketId}',
