@@ -15,6 +15,7 @@ import {
   RageClicks,
   isExtensionError,
   safeStorage,
+  visiblePaints,
   type Batch,
   type ErrorReport,
 } from './ui-events-core';
@@ -186,8 +187,14 @@ function stackOf(thrown: unknown): string | undefined {
 function watchPerformance(): () => Record<string, number> {
   const timings: Record<string, number> = {};
   let shift = 0;
+  let firstPaint: number | undefined;
+  const largestPaints: number[] = [];
+  // When the page was first hidden, ms since navigation start. Paints from
+  // then on are not load time; see `visiblePaints`.
+  let firstHidden = document.visibilityState === 'hidden' ? 0 : Infinity;
   const observe = (type: string, onEntry: (entry: PerformanceEntry) => void) => {
     try {
+      if (PerformanceObserver.supportedEntryTypes?.includes(type) === false) return;
       new PerformanceObserver(list => list.getEntries().forEach(onEntry)).observe({
         type,
         buffered: true,
@@ -197,14 +204,24 @@ function watchPerformance(): () => Record<string, number> {
     }
   };
   observe('paint', entry => {
-    if (entry.name === 'first-contentful-paint') timings.fcp_ms = Math.round(entry.startTime);
+    if (entry.name === 'first-contentful-paint') firstPaint = entry.startTime;
   });
   observe('largest-contentful-paint', entry => {
-    timings.lcp_ms = Math.round(entry.startTime);
+    largestPaints.push(entry.startTime);
   });
   observe('layout-shift', entry => {
     const layoutShift = entry as PerformanceEntry & { value: number; hadRecentInput: boolean };
     if (!layoutShift.hadRecentInput) shift += layoutShift.value;
+  });
+  // The page's visibility since navigation, including before this script ran
+  // (Chromium only). Everywhere else the two checks around it have to do.
+  observe('visibility-state', entry => {
+    if (entry.name === 'hidden') firstHidden = Math.min(firstHidden, entry.startTime);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      firstHidden = Math.min(firstHidden, performance.now());
+    }
   });
   return () => {
     const [navigation] = performance.getEntriesByType(
@@ -215,7 +232,11 @@ function watchPerformance(): () => Record<string, number> {
       timings.dom_ready_ms = Math.round(navigation.domContentLoadedEventEnd);
       if (navigation.loadEventEnd > 0) timings.load_ms = Math.round(navigation.loadEventEnd);
     }
-    return { ...timings, cls: Math.round(shift * 1000) / 1000 };
+    return {
+      ...timings,
+      ...visiblePaints(firstHidden, firstPaint, largestPaints),
+      cls: Math.round(shift * 1000) / 1000,
+    };
   };
 }
 

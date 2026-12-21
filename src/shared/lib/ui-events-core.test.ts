@@ -12,6 +12,7 @@ import {
   isExtensionError,
   routePattern,
   safeStorage,
+  visiblePaints,
   type KV,
 } from './ui-events-core';
 
@@ -414,5 +415,26 @@ describe('safeStorage', () => {
     throwing.setItem('k', 'v');
     expect(throwing.getItem('k')).toBe('v');
     expect(throwing.getItem('missing')).toBeNull();
+  });
+});
+
+describe('visiblePaints', () => {
+  it('reports both timings for a page that was never hidden', () => {
+    expect(visiblePaints(Infinity, 812.4, [900, 1620.6])).toEqual({ fcp_ms: 812, lcp_ms: 1621 });
+  });
+
+  it('reports no paint for a tab opened in the background', () => {
+    // Started hidden; painted eight minutes later when the user came to it.
+    expect(visiblePaints(0, 481576, [481576])).toEqual({});
+  });
+
+  it('keeps what was painted before the page was hidden mid-load', () => {
+    // Hidden at 2 s: the first paint and the first candidate count, the
+    // candidate painted after coming back does not.
+    expect(visiblePaints(2000, 900, [1100, 47044])).toEqual({ fcp_ms: 900, lcp_ms: 1100 });
+  });
+
+  it('reports nothing when the browser gave no paint entries', () => {
+    expect(visiblePaints(Infinity, undefined, [])).toEqual({});
   });
 });
