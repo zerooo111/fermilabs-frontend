@@ -35,6 +35,7 @@ import {
   type FlpActionResult,
 } from '../model/useFlpActions';
 import { useFlpVault } from '../model/useFlpVault';
+import { useHeld } from '../model/useHeld';
 import { useNow } from '../model/useNow';
 import {
   depositRoutes,
@@ -136,9 +137,9 @@ function Form({
   vault,
   side,
   onSideChange,
-  envelope,
-  user,
-  wallet,
+  envelope: liveEnvelope,
+  user: liveUser,
+  wallet: liveWallet,
   syncing,
   readOnly,
   onDone,
@@ -154,9 +155,16 @@ function Form({
   onDone: (done: Done) => void;
 }) {
   const ids = useId();
+  const tx = useFlpActions(vault);
+  // A transaction shows on chain (a spent balance, a new request) up to a
+  // confirmation poll before we hear it confirmed. Until it settles the form
+  // stays on what it was sent against, or a deposit of the whole balance
+  // reads as "more than your 0 USDC" for the seconds in between.
+  const envelope = useHeld(liveEnvelope, tx.isPending);
+  const user = useHeld(liveUser, tx.isPending);
+  const wallet = useHeld(liveWallet, tx.isPending);
   const v = vaultView(envelope);
   const now = useNow();
-  const tx = useFlpActions(vault);
   const [picked, setPicked] = useState<Route | null>(null);
   const [input, setInput] = useState('');
 
