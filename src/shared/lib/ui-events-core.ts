@@ -410,3 +410,28 @@ export function routePattern(pathname: string, known: readonly RoutePattern[]): 
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return known.find(route => route.test.test(path))?.pattern ?? '(other)';
 }
+
+/**
+ * The paint timings that say how long a page took to show: those from before
+ * it was first hidden. A browser paints nothing in a hidden tab, so a page
+ * opened in a background tab reports its first paint when someone finally
+ * looks at it, minutes later, and a page hidden mid-load reports the rest of
+ * its paints after the wait. Neither is load time.
+ *
+ * `firstHiddenMs` is on the same clock as the paints (ms since navigation
+ * start): 0 for a page that started hidden, `Infinity` for one never hidden.
+ * The largest paint is the last candidate the browser reported while visible.
+ */
+export function visiblePaints(
+  firstHiddenMs: number,
+  firstPaintMs: number | undefined,
+  largestPaintCandidatesMs: readonly number[]
+): { fcp_ms?: number; lcp_ms?: number } {
+  const timings: { fcp_ms?: number; lcp_ms?: number } = {};
+  if (firstPaintMs !== undefined && firstPaintMs < firstHiddenMs) {
+    timings.fcp_ms = Math.round(firstPaintMs);
+  }
+  const largest = largestPaintCandidatesMs.filter(time => time < firstHiddenMs).pop();
+  if (largest !== undefined) timings.lcp_ms = Math.round(largest);
+  return timings;
+}
