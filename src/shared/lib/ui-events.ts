@@ -13,6 +13,7 @@ import { config } from '@/shared/config/constants';
 import {
   Collector,
   RageClicks,
+  isBrowserNoise,
   isExtensionError,
   safeStorage,
   visiblePaints,
@@ -252,6 +253,7 @@ export function startUiEvents(): void {
       // Failed <img>/<script> loads also arrive here, with no `error`; and
       // "Script error." is a cross-origin script hiding its details.
       if (!(event instanceof ErrorEvent) || event.message === 'Script error.') return;
+      if (isBrowserNoise(event.message)) return;
       if (isExtensionError(stackOf(event.error), event.filename, window.location.origin)) return;
       uiEvents.trackError({
         kind: 'window',

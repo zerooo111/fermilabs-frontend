@@ -9,6 +9,7 @@ import {
   cleanProps,
   compilePatterns,
   describeError,
+  isBrowserNoise,
   isExtensionError,
   routePattern,
   safeStorage,
@@ -321,6 +322,26 @@ describe('RageClicks', () => {
     for (const t of [0, 700, 1400, 2100, 2800]) {
       expect(rage.click('button: +', 5, 5, t)).toBeNull();
     }
+  });
+});
+
+describe('isBrowserNoise', () => {
+  it('drops the ResizeObserver loop notices', () => {
+    // The real report: Chrome 159 on Android, vault page, no stack.
+    expect(isBrowserNoise('ResizeObserver loop completed with undelivered notifications.')).toBe(
+      true
+    );
+    expect(isBrowserNoise('ResizeObserver loop limit exceeded')).toBe(true);
+  });
+
+  it('keeps everything else', () => {
+    expect(isBrowserNoise(undefined)).toBe(false);
+    expect(isBrowserNoise('')).toBe(false);
+    expect(isBrowserNoise('TypeError: Cannot read properties of undefined')).toBe(false);
+    // Only the browser's own notice, not an app error that mentions it.
+    expect(
+      isBrowserNoise('Error: ResizeObserver loop completed with undelivered notifications.')
+    ).toBe(false);
   });
 });
 
