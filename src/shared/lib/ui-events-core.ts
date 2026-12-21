@@ -187,6 +187,22 @@ export function isExtensionError(
   return EXTENSION_URL.test(where) && !(origin && where.includes(origin));
 }
 
+/**
+ * Whether an uncaught error is the browser talking about itself rather than
+ * the app failing. "ResizeObserver loop completed with undelivered
+ * notifications" (Chrome, Firefox; "ResizeObserver loop limit exceeded" in
+ * older Chrome) means an observer's callback resized something and the
+ * browser held the follow-up notifications for the next frame. Nothing
+ * breaks, it carries no stack, and charts and resizable panels set it off
+ * on ordinary layout changes.
+ */
+export function isBrowserNoise(message: string | undefined): boolean {
+  return BROWSER_NOISE.test(message ?? '');
+}
+
+const BROWSER_NOISE =
+  /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/;
+
 /** Clicks on one spot this close together in time and space are one burst. */
 export const RAGE_WINDOW_MS = 1000;
 const RAGE_RADIUS_PX = 40;
