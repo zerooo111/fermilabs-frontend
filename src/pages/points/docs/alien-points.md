@@ -204,7 +204,9 @@ Fermi measures resting depth with snapshots of the order book.
 - **Epoch score.** The epoch score is `average snapshot score × uptime^1.5 × (1 − fade ratio)`.
   - Uptime is the percentage of snapshots in which the wallet had orders on the two sides.
   - Fade ratio is the percentage of top-of-book orders of the wallet that it cancelled 500 ms or less before an opposite order arrived.
-- **Markets.** BTC, ETH and SOL get 60% of the resting depth pool. Fermi divides the remaining 40% with a market weight table. Fermi publishes this table before each epoch.
+- **Markets.** Each market gets an equal share of the resting depth pool. From epoch 7, the markets are BTC, ETH, SOL, NVDA, ANT, SKHX, SPCX, GOOGL and AAPL, so each market gets 1/9 of the pool.
+  - A new market gets its share from its launch. Its uptime counts only the snapshots after the launch.
+  - If no wallet has a resting depth score in a market in an epoch, the other markets share the part of that market.
 - **Exclusion.** Market makers with a direct liquidity agreement with Fermi do not get resting depth points. Their agreement pays them.
 
 ### Volume
