@@ -28,6 +28,8 @@ export interface ServerConfigMarket {
   risk?: ServerConfigMarketRisk;
   /** Weights for the whitelisted tier; absent on harnesses with one tier. */
   risk_whitelisted?: ServerConfigMarketRisk;
+  /** Fractions of notional, as decimal strings (e.g. "0.001"). */
+  fees?: { maker_fee?: string; taker_fee?: string };
 }
 
 /** Margin tiers /config declares. Absent on older/staging harnesses. */

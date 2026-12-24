@@ -161,6 +161,13 @@ export function useOrderForm() {
   // The backend always sizes margin at the market max, so there is no leverage
   // to choose: effective leverage is just position size over margin
   const { maxLeverage } = riskLimits;
+  // What the whole account may hold over its equity, whatever the market allows
+  const accountCap = Number(serverConfig?.margin_policy?.tiers?.[marginTier]?.max_account_leverage);
+  const accountMaxLeverage = accountCap > 0 ? accountCap : null;
+  const takerFeeRate =
+    Number(
+      serverConfig?.markets.find(m => m.market_index === marketIndexForRisk)?.fees?.taker_fee
+    ) || 0;
 
   // Warm the simulation cache as soon as the wallet connects, before the user fills the form
   useEffect(() => {
@@ -396,6 +403,8 @@ export function useOrderForm() {
     feeStatus,
     feeHealth,
     feeInsufficient,
+    accountMaxLeverage,
+    takerFeeRate,
     markPrice,
     priceValue,
     sizeValue,
