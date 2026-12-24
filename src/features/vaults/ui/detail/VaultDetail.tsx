@@ -121,8 +121,7 @@ function Freshness({ vault: v }: { vault: Vault }) {
       )}
       title="The vault data API can serve a copy while it refreshes"
     >
-      Updated {timeAgo(v.synced_at_ms, now)}
-      {v.stale ? ' · refreshing' : ''}
+      {`Updated ${timeAgo(v.synced_at_ms, now)}${v.stale ? ' · refreshing' : ''}`}
     </span>
   );
 }
@@ -422,8 +421,7 @@ function OverviewPanel({ vault: v }: { vault: Vault }) {
           </Row>
           <Row label="Synced">
             <span className={cn(v.stale && 'text-amber-200')}>
-              {timeAgo(v.synced_at_ms)}
-              {v.stale && ' (stale)'}
+              {`${timeAgo(v.synced_at_ms)}${v.stale ? ' (stale)' : ''}`}
             </span>
           </Row>
         </dl>

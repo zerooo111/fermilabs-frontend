@@ -2,7 +2,8 @@
  * LazyRoutes.tsx
  * Defines lazy-loaded route components with skeleton loading states
  */
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
+import { lazyChunk } from '@/shared/lib/chunk-reload';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { TradingSkeleton } from '@/shared/ui/TradingSkeleton';
 import { hideBootSplash } from '@/shared/lib/boot-splash';
@@ -18,16 +19,16 @@ const HideBootSplash = () => {
   return null;
 };
 
-export const HomePage = lazy(() => import('@/pages/home'));
-export const PerpsPage = lazy(() => import('@/pages/perps'));
-export const VaultPage = lazy(() => import('@/pages/vault'));
-export const ReferralsPage = lazy(() => import('@/pages/referrals'));
-export const VaultsPage = lazy(() => import('@/pages/vaults'));
-export const VaultDetailPage = lazy(() => import('@/pages/vault-detail'));
-export const PointsPage = lazy(() => import('@/pages/points'));
-export const PointsDocsPage = lazy(() => import('@/pages/points/docs'));
-export const PointsDashboardPage = lazy(() => import('@/pages/points-dashboard'));
-export const LeaderboardPage = lazy(() => import('@/pages/leaderboard'));
+export const HomePage = lazyChunk(() => import('@/pages/home'));
+export const PerpsPage = lazyChunk(() => import('@/pages/perps'));
+export const VaultPage = lazyChunk(() => import('@/pages/vault'));
+export const ReferralsPage = lazyChunk(() => import('@/pages/referrals'));
+export const VaultsPage = lazyChunk(() => import('@/pages/vaults'));
+export const VaultDetailPage = lazyChunk(() => import('@/pages/vault-detail'));
+export const PointsPage = lazyChunk(() => import('@/pages/points'));
+export const PointsDocsPage = lazyChunk(() => import('@/pages/points/docs'));
+export const PointsDashboardPage = lazyChunk(() => import('@/pages/points-dashboard'));
+export const LeaderboardPage = lazyChunk(() => import('@/pages/leaderboard'));
 
 // Wrapper components with Suspense and ErrorBoundary
 export const LazyHomePage = () => (

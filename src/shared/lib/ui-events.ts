@@ -10,6 +10,7 @@
  * itself off for the page load after repeated failures.
  */
 import { config } from '@/shared/config/constants';
+import { isChunkReloading } from '@/shared/lib/chunk-reload';
 import {
   Collector,
   RageClicks,
@@ -253,7 +254,7 @@ export function startUiEvents(): void {
       // Failed <img>/<script> loads also arrive here, with no `error`; and
       // "Script error." is a cross-origin script hiding its details.
       if (!(event instanceof ErrorEvent) || event.message === 'Script error.') return;
-      if (isBrowserNoise(event.message)) return;
+      if (isBrowserNoise(event.message) || isChunkReloading()) return;
       if (isExtensionError(stackOf(event.error), event.filename, window.location.origin)) return;
       uiEvents.trackError({
         kind: 'window',
@@ -264,6 +265,8 @@ export function startUiEvents(): void {
       });
     });
     window.addEventListener('unhandledrejection', event => {
+      // A chunk that is missing is reported once, as `chunk_reload`
+      if (isChunkReloading()) return;
       if (isExtensionError(stackOf(event.reason), undefined, window.location.origin)) return;
       uiEvents.trackError({ kind: 'promise', error: event.reason });
     });
