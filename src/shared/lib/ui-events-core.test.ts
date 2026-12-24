@@ -386,6 +386,25 @@ describe('isExtensionError', () => {
   });
 });
 
+describe('isExtensionError on fetch', () => {
+  const origin = 'https://app.fermi.trade';
+  const wrapper =
+    '    at s.fetch (chrome-extension://pphgdbgldlmicfdkhondlafkiomnelnk/requests.js:1:3633)';
+  const ours = `    at retriableRequest (${origin}/assets/module-BreoFqpV.js:4:39037)`;
+
+  it("drops the rejection an extension's fetch wrapper leaves behind", () => {
+    const stack = ['TypeError: Failed to fetch', wrapper, ours].join('\n');
+    expect(isExtensionError(stack, undefined, origin)).toBe(true);
+  });
+
+  it('keeps a failed request of ours, and other errors from the wrapper', () => {
+    const direct = ['TypeError: Failed to fetch', ours, wrapper].join('\n');
+    expect(isExtensionError(direct, undefined, origin)).toBe(false);
+    const other = ['TypeError: x is not a function', wrapper, ours].join('\n');
+    expect(isExtensionError(other, undefined, origin)).toBe(false);
+  });
+});
+
 describe('routePattern', () => {
   const routes = compilePatterns([
     '/',

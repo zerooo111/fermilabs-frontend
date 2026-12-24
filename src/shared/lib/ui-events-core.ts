@@ -173,7 +173,9 @@ const EXTENSION_URL =
  * never passed through our code: a wallet extension failing to inject itself,
  * a password manager tripping over the page. Those say nothing about the app.
  * An extension error that surfaces through a call we made has our frames in
- * its stack and is kept.
+ * its stack and is kept, with one exception: some extensions replace
+ * `window.fetch`, and when a request fails their wrapper leaves a rejection of
+ * its own unhandled, on top of the one our code gets and deals with.
  *
  * `source` is the script the browser blames (`ErrorEvent.filename`), `origin`
  * is the page's own origin.
@@ -184,8 +186,12 @@ export function isExtensionError(
   origin: string
 ): boolean {
   const where = `${source ?? ''}\n${stack ?? ''}`;
-  return EXTENSION_URL.test(where) && !(origin && where.includes(origin));
+  if (!EXTENSION_URL.test(where)) return false;
+  return !(origin && where.includes(origin)) || EXTENSION_FETCH.test(stack ?? '');
 }
+
+/** A failed request whose innermost frame is an extension's script (Chrome's wording and stack format). */
+const EXTENSION_FETCH = /^TypeError: Failed to fetch\n\s+at [^\n]*\b[a-z-]+-extension:\/\//;
 
 /**
  * Whether an uncaught error is the browser talking about itself rather than

@@ -28,14 +28,17 @@ import { HealthBar } from '@/shared/ui/health-bar';
 import { OneClickToggle, useOneClick } from '@/features/one-click';
 import { TriggerFacts } from '@/features/trigger-orders/ui/TriggerFacts';
 import { useTriggerOrdersEnabled } from '@/features/trigger-orders/model/useTriggerOrders';
+import { usePositions } from '@/shared/hooks/usePositions';
 import { accountHealthPct, healthTone } from '@/shared/lib/account-health';
 import { IntakeBlockedNotice } from '@/features/market-status';
 import type { OrderSide } from '@/features/order-placement/lib/PerpLimitOrderIntent';
 import {
   marketBaseDecimals,
   marketQuoteDecimals,
+  safeParseFloat,
   useOrderForm,
 } from '@/features/order-placement/lib/useOrderForm';
+import { maxOrderSize } from '@/features/order-placement/lib/maxOrderSize';
 import {
   priceTick,
   sizeTick,
@@ -46,6 +49,9 @@ import { useOrderEntryRules } from '@/features/order-placement/lib/useOrderEntry
 
 const FEE_RATE = '0.01%';
 const SLIPPAGE_PRESETS = ['0.1', '0.25', '0.5', '1'];
+// The slippage setting is a worst case; a fill rarely costs more than this, and
+// taking a 1% setting at face value would cut the largest order at 20x by 18%.
+const TYPICAL_SLIPPAGE = 0.0025;
 const MARGIN_TICKS = [0, 25, 50, 75, 100];
 const MARGIN_PRESETS = [25, 50, 75, 100];
 
@@ -310,11 +316,28 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
   // Market orders price at mark; limit orders at the typed price. The backend
   // charges margin at the market max leverage, so the margin slider is the
   // share of free collateral committed at that leverage (100% is the largest
-  // order), and the leverage shown is what results: order value / available.
+  // order the account can take, see maxOrderSize), and the leverage shown is
+  // what results: order value / available.
   const maxLeverage = f.maxLeverage;
   const refPrice = f.isMarketOrder ? (f.markPrice ?? 0) : f.priceValue;
   const available = f.accountMetrics?.free_collateral_snapshot ?? 0;
-  const maxSize = refPrice > 0 ? (available * maxLeverage) / refPrice : 0;
+  const { data: positions } = usePositions();
+  const slippageRate = f.isMarketOrder ? safeParseFloat(f.formState.slippage, 0) / 100 : 0;
+  const maxSize = maxOrderSize({
+    marketId: market?.uuid ?? '',
+    side,
+    price: refPrice,
+    freeCollateral: available,
+    marketMaxLeverage: maxLeverage,
+    equity: f.accountMetrics?.equity_snapshot ?? 0,
+    accountMaxLeverage: f.accountMaxLeverage,
+    positions: positions.map(p => ({
+      marketId: p.market_id,
+      base: Number(p.base_position) / 10 ** (p.base_decimals ?? 0),
+      markPrice: Number(p.mark_price) / 10 ** (p.quote_decimals ?? 0),
+    })),
+    costRate: f.takerFeeRate + Math.min(slippageRate, TYPICAL_SLIPPAGE),
+  });
   const percent = maxSize > 0 ? Math.min(100, (f.sizeValue / maxSize) * 100) : 0;
   const marginUsed = (available * percent) / 100;
   const orderValue = refPrice * f.sizeValue;
@@ -455,7 +478,7 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
             <span className="font-mono">
               {leverage !== null ? fmtLeverage(leverage) : `${maxLeverage}×`}
             </span>
-            {leverage === null && ' max'}
+            {leverage === null && <span>max</span>}
             <CaretDown size={10} />
           </PopoverTrigger>
           <PopoverContent align="end" className="flex w-64 flex-col gap-3 p-3">

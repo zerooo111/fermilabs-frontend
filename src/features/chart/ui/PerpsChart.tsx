@@ -862,8 +862,7 @@ function PerpsChartComponent({
                       : 'text-danger'
                 )}
               >
-                {legendChangePct.pct === 0 ? '' : legendChangePct.isPositive ? '+' : ''}
-                {legendChangePct.pct.toFixed(2)}%
+                {`${legendChangePct.pct !== 0 && legendChangePct.isPositive ? '+' : ''}${legendChangePct.pct.toFixed(2)}%`}
               </span>
             )}
           </div>
