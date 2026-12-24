@@ -145,13 +145,14 @@ export const MAX_MARK_ORACLE_GAP = 0.02;
  * $59.888 ask made it $35.444 with SOL at $57.3, and every market sell and
  * close priced from it was refused by the program. When the midpoint is not
  * near the oracle, the oracle is the mark, as it already is on a one-sided book.
+ * A stale oracle is no reference, so the harness mark stands.
  */
 function metaMarkPriceUi(meta: Record<string, string>): number {
   const oracle = nativePriceToUi(metaFieldNumber(meta, 'oracle_price'), meta);
   // The mirror stores mark_price already in UI scale; oracle_price in native.
   const mark = num(meta.mark_price, NaN);
   if (!Number.isFinite(mark)) return oracle;
-  if (!(oracle > 0)) return mark;
+  if (!(oracle > 0) || meta.stale === '1') return mark;
   return Math.abs(mark / oracle - 1) > MAX_MARK_ORACLE_GAP ? oracle : mark;
 }
 

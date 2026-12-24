@@ -34,7 +34,10 @@ describe('mark price from market meta', () => {
     for (const mark of marks(sol('0'))) expect(mark).toBeCloseTo(57.3, 6);
   });
 
-  it('keeps the mark when there is no oracle to compare with', () => {
+  it('keeps the mark when there is no fresh oracle to compare with', () => {
     expect(marks(sol('57.41', '0'))).toEqual([57.41, 57.41]);
+    const event = sol('61.2');
+    event.meta.stale = '1';
+    expect(marks(event)).toEqual([61.2, 61.2]);
   });
 });
