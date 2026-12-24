@@ -32,6 +32,7 @@ import { Popover, PopoverContent } from '@/shared/ui/popover';
 import { useAccount } from '@/shared/hooks/useAccount';
 import { useSequencerApi } from '@/shared/api/useSequencerApi';
 import { useSelectedMarket } from '@/entities/market';
+import { useHasAirdrop } from '@/entities/server';
 import { useOnboarding } from '@/features/onboarding/model/useOnboarding';
 import {
   feeCreditDialogOpenAtom,
@@ -55,6 +56,7 @@ export function MarginPanel() {
   const { publicKey } = useWallet();
   const { selectedMarket } = useSelectedMarket();
   const { requestAirdrop } = useSequencerApi();
+  const hasAirdrop = useHasAirdrop();
   const { data: accountData } = useAccount(publicKey?.toBase58() || '');
 
   const [isAirdropping, setIsAirdropping] = useState(false);
@@ -223,18 +225,20 @@ export function MarginPanel() {
                   <ArrowUpFromLine className="size-3.5" />
                   Withdraw
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={handleAirdrop}
-                  disabled={isAirdropping}
-                  className="text-xs text-rock/60"
-                >
-                  {isAirdropping ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <Wallet2 className="size-3.5" />
-                  )}
-                  Airdrop test {quoteToken}
-                </DropdownMenuItem>
+                {hasAirdrop && (
+                  <DropdownMenuItem
+                    onClick={handleAirdrop}
+                    disabled={isAirdropping}
+                    className="text-xs text-rock/60"
+                  >
+                    {isAirdropping ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Wallet2 className="size-3.5" />
+                    )}
+                    Airdrop test {quoteToken}
+                  </DropdownMenuItem>
+                )}
               </div>
 
               <DropdownMenuSeparator className="mx-0 my-0" />

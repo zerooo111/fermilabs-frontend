@@ -12,3 +12,4 @@ export type {
 } from './model';
 export { useServerConfig, SERVER_CONFIG_QUERY_KEY } from './useServerConfig';
 export { useMarginTier } from './useMarginTier';
+export { useHasAirdrop } from './useHasAirdrop';

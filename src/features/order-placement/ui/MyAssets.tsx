@@ -15,6 +15,7 @@ import { Button } from '@/shared/ui/button';
 import { toast } from '@/shared/ui/toast';
 import { useSequencerApi } from '@/shared/api/useSequencerApi';
 import { useSelectedMarket } from '@/entities/market';
+import { useHasAirdrop } from '@/entities/server';
 import { useMangoMarginDeposit } from '@/shared/hooks/useMangoMarginDeposit';
 import { useAccessOwner } from '@/features/access-gate';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -31,6 +32,7 @@ export function MyAssets() {
   const accessOwner = useAccessOwner();
   const { selectedMarket } = useSelectedMarket();
   const { fetchUserBalances, requestAirdrop } = useSequencerApi();
+  const hasAirdrop = useHasAirdrop();
   const { depositMargin } = useMangoMarginDeposit();
 
   const { data, isLoading } = useQuery({
@@ -176,9 +178,11 @@ export function MyAssets() {
               {mint.slice(0, 8)}...{mint.slice(-8)}
               {isQuoteAsset && (
                 <>
-                  <Button variant="outline" size="sm" onClick={handleAirdrop}>
-                    Airdrop
-                  </Button>
+                  {hasAirdrop && (
+                    <Button variant="outline" size="sm" onClick={handleAirdrop}>
+                      Airdrop
+                    </Button>
+                  )}
                   <Button variant="outline" size="sm" onClick={handleFundMargin}>
                     Deposit
                   </Button>
