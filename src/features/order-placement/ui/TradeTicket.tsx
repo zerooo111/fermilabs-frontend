@@ -478,7 +478,7 @@ export function TradeTicket({ fluid = false }: { fluid?: boolean } = {}) {
             <span className="font-mono">
               {leverage !== null ? fmtLeverage(leverage) : `${maxLeverage}×`}
             </span>
-            {leverage === null && ' max'}
+            {leverage === null && <span>max</span>}
             <CaretDown size={10} />
           </PopoverTrigger>
           <PopoverContent align="end" className="flex w-64 flex-col gap-3 p-3">

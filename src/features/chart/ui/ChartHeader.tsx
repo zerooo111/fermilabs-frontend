@@ -101,8 +101,9 @@ function ChartHeaderComponent({ selectedMarketId, onMarketSelect, latestPrice }:
                   isZero ? 'text-rock' : latestPrice?.isPositive ? 'text-success' : 'text-danger'
                 )}
               >
-                {sign}
-                {pct}%
+                {/* One string: a sign that comes and goes as its own text node
+                    crashes the page under a browser translator (see TabLabel) */}
+                {`${sign}${pct}%`}
               </span>
             );
           })()}

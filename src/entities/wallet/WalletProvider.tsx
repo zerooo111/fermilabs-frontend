@@ -5,11 +5,12 @@
  * default, or Privy. `useWallet()` / `useAnchorWallet()` / `useConnection()`
  * work the same with either.
  */
-import { lazy, Suspense, type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { lazyChunk } from '@/shared/lib/chunk-reload';
 import { authProvider } from './auth';
 import { DirectWalletRoot } from './DirectWalletRoot';
 
-const PrivyWalletRoot = lazy(() => import('./PrivyWalletRoot'));
+const PrivyWalletRoot = lazyChunk(() => import('./PrivyWalletRoot'));
 
 export function WalletContextProvider({ children }: { children: ReactNode }) {
   if (authProvider === 'privy') {

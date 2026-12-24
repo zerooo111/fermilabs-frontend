@@ -2,12 +2,13 @@
  * The chart header's funding cell. It shows the live daily rate as before
  * and opens the funding history panel on click.
  */
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { lazyChunk } from '@/shared/lib/chunk-reload';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { cn } from '@/lib/utils';
 
-const FundingHistoryPanel = lazy(() => import('./FundingHistoryPanel'));
+const FundingHistoryPanel = lazyChunk(() => import('./FundingHistoryPanel'));
 
 export function FundingCell({
   marketId,
