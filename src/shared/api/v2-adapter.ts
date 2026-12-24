@@ -130,6 +130,32 @@ function nativePriceToUi(nativePrice: number, meta: Record<string, string>): num
   return nativePrice / Math.pow(10, diff);
 }
 
+/**
+ * How far the harness mark may sit from the oracle before we stop using it.
+ * The program refuses a SOL/ETH/BTC ask below 0.98 x oracle or a bid above
+ * 1.02 x oracle, so an order priced from a mark further out cannot be placed.
+ */
+export const MAX_MARK_ORACLE_GAP = 0.02;
+
+/**
+ * The market's mark price in UI scale.
+ *
+ * The harness mark is the plain midpoint of the best bid and ask, so on a thin
+ * book one stray order moves it anywhere: on 2026-12-22 an $11 bid under a
+ * $59.888 ask made it $35.444 with SOL at $57.3, and every market sell and
+ * close priced from it was refused by the program. When the midpoint is not
+ * near the oracle, the oracle is the mark, as it already is on a one-sided book.
+ * A stale oracle is no reference, so the harness mark stands.
+ */
+function metaMarkPriceUi(meta: Record<string, string>): number {
+  const oracle = nativePriceToUi(metaFieldNumber(meta, 'oracle_price'), meta);
+  // The mirror stores mark_price already in UI scale; oracle_price in native.
+  const mark = num(meta.mark_price, NaN);
+  if (!Number.isFinite(mark)) return oracle;
+  if (!(oracle > 0) || meta.stale === '1') return mark;
+  return Math.abs(mark / oracle - 1) > MAX_MARK_ORACLE_GAP ? oracle : mark;
+}
+
 export function mapV2MetaToMetadata(event: V2MetaEvent): SSEMarketMetadata {
   const m = event.meta;
   return {
@@ -165,11 +191,7 @@ export function mapV2MetaToMetrics(
   const m = event.meta;
   const marketStr = String(event.market ?? m.market ?? '');
   const oracleNative = metaFieldNumber(m, 'oracle_price');
-  const markFromMeta = m.mark_price !== undefined ? num(m.mark_price) : NaN;
-  // Mirror stores mark_price already in UI scale; oracle_price in native.
-  const markPriceUi = Number.isFinite(markFromMeta)
-    ? markFromMeta
-    : nativePriceToUi(oracleNative, m);
+  const markPriceUi = metaMarkPriceUi(m);
   const oraclePriceUi = nativePriceToUi(oracleNative, m);
   const openInterestBaseLots = m.open_interest ?? '0';
   const baseLotSize = metaFieldNumber(m, 'base_lot_size', 1);
@@ -196,7 +218,7 @@ export function mapV2MetaToMarket(event: V2MetaEvent): Market {
   const quoteDecimals = metaFieldNumber(meta, 'quote_decimals');
   const quoteScale = Math.pow(10, quoteDecimals);
   const oraclePriceUi = nativePriceToUi(metaFieldNumber(meta, 'oracle_price'), meta);
-  const markPriceUi = num(meta.mark_price, oraclePriceUi);
+  const markPriceUi = metaMarkPriceUi(meta);
   const fundingHourlyPct = metaFieldNumber(meta, 'funding_rate_hourly');
   const updatedTsMs = metaFieldNumber(meta, 'ts_ms', Date.now());
   return {
