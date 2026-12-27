@@ -21,6 +21,9 @@ import { Canonical } from './Canonical';
 import { RouteTracker } from './RouteTracker';
 import { GateScopeSync, gateScopeOf } from '@/features/access-gate';
 import { AnnouncementBar } from '@/features/points/ui/AnnouncementBar';
+// The UI file, not the feature index: keeps the on-chain poller out of the main bundle.
+import { MaintenanceBar } from '@/features/market-status/ui/MaintenanceBar';
+import { MAINTENANCE_MODE } from '@/shared/config/maintenance';
 // The format module, not the feature index: keeps the points UI out of the main bundle.
 import { walletPointsPath } from '@/features/points/model/format';
 
@@ -30,10 +33,14 @@ const LegacyWalletRedirect = () => {
   return <Navigate replace to={walletPointsPath(wallet)} />;
 };
 
-/** The ALIEN points announcement, on every page but the points pages. */
+/**
+ * The announcement slot, on every page but the points pages: the maintenance
+ * notice while maintenance mode is on, else the ALIEN points announcement.
+ */
 const Announcement = () => {
   const { pathname } = useLocation();
-  return gateScopeOf(pathname) !== 'points' ? <AnnouncementBar /> : null;
+  if (gateScopeOf(pathname) === 'points') return null;
+  return MAINTENANCE_MODE ? <MaintenanceBar /> : <AnnouncementBar />;
 };
 
 export const AppRouter = () => {

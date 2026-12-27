@@ -12,6 +12,7 @@ import { useAtomValue } from 'jotai';
 import { marketsAtom, useSelectedMarket } from '@/entities/market';
 import { serverConfigAtom, SERVER_CONFIG_QUERY_KEY } from '@/entities/server';
 import { useOneClick } from '@/features/one-click';
+import { MAINTENANCE_MODE, MAINTENANCE_TRADING_REASON } from '@/shared/config/maintenance';
 import { config, API_ROUTES, API_ROUTES_V2 } from '@/shared/config/constants';
 import {
   buildExecutionQueueUserIntentV5,
@@ -791,6 +792,10 @@ export function usePerps() {
     triggerOrderId?: string;
     error?: string;
   }> => {
+    // Every order, close, cancel and trigger leg passes here, whatever its UI checked.
+    if (MAINTENANCE_MODE) {
+      throw new Error(MAINTENANCE_TRADING_REASON);
+    }
     if (!publicKey || !signMessage || !signerPublicKey) {
       throw new Error('Wallet not connected');
     }

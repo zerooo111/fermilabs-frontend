@@ -22,6 +22,7 @@ import {
 import bs58 from 'bs58';
 import { toast } from '@/shared/ui/toast';
 
+import { MAINTENANCE_MODE, MAINTENANCE_VAULT_REASON } from '@/shared/config/maintenance';
 import { assertEnoughSol, readLamports } from '@/shared/lib/solana/gas';
 
 import {
@@ -227,6 +228,7 @@ export function useFlpActions(vault: PublicKey) {
   const mutation = useMutation({
     mutationKey: flpKeys.tx(vaultKey),
     mutationFn: async ({ kind, amount = 0n }: FlpActionInput): Promise<FlpActionResult> => {
+      if (MAINTENANCE_MODE) throw new Error(MAINTENANCE_VAULT_REASON);
       const owner = wallet.publicKey;
       if (!owner) throw new Error('Connect a wallet first');
       if (!wallet.signTransaction) throw new Error('This wallet cannot sign transactions');

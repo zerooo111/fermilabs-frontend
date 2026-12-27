@@ -6,6 +6,7 @@ import { Suspense, useEffect } from 'react';
 import { lazyChunk } from '@/shared/lib/chunk-reload';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { TradingSkeleton } from '@/shared/ui/TradingSkeleton';
+import { MAINTENANCE_MODE } from '@/shared/config/maintenance';
 import { hideBootSplash } from '@/shared/lib/boot-splash';
 
 // The boot splash (index.html) covers the first load until a route renders.
@@ -18,6 +19,14 @@ const HideBootSplash = () => {
   useEffect(hideBootSplash, []);
   return null;
 };
+
+// Maintenance mode: the trading and vault pages never load, only their placeholder.
+const MaintenancePlaceholder = () => (
+  <>
+    <TradingSkeleton />
+    <HideBootSplash />
+  </>
+);
 
 export const HomePage = lazyChunk(() => import('@/pages/home'));
 export const PerpsPage = lazyChunk(() => import('@/pages/perps'));
@@ -40,23 +49,29 @@ export const LazyHomePage = () => (
   </ErrorBoundary>
 );
 
-export const LazyPerpsPage = () => (
-  <ErrorBoundary>
-    <Suspense fallback={<TradingSkeleton />}>
-      <PerpsPage />
-      <HideBootSplash />
-    </Suspense>
-  </ErrorBoundary>
-);
+export const LazyPerpsPage = () =>
+  MAINTENANCE_MODE ? (
+    <MaintenancePlaceholder />
+  ) : (
+    <ErrorBoundary>
+      <Suspense fallback={<TradingSkeleton />}>
+        <PerpsPage />
+        <HideBootSplash />
+      </Suspense>
+    </ErrorBoundary>
+  );
 
-export const LazyVaultPage = () => (
-  <ErrorBoundary>
-    <Suspense fallback={<TradingSkeleton />}>
-      <VaultPage />
-      <HideBootSplash />
-    </Suspense>
-  </ErrorBoundary>
-);
+export const LazyVaultPage = () =>
+  MAINTENANCE_MODE ? (
+    <MaintenancePlaceholder />
+  ) : (
+    <ErrorBoundary>
+      <Suspense fallback={<TradingSkeleton />}>
+        <VaultPage />
+        <HideBootSplash />
+      </Suspense>
+    </ErrorBoundary>
+  );
 
 export const LazyReferralsPage = () => (
   <ErrorBoundary>
@@ -67,23 +82,29 @@ export const LazyReferralsPage = () => (
   </ErrorBoundary>
 );
 
-export const LazyVaultsPage = () => (
-  <ErrorBoundary>
-    <Suspense fallback={<TradingSkeleton />}>
-      <VaultsPage />
-      <HideBootSplash />
-    </Suspense>
-  </ErrorBoundary>
-);
+export const LazyVaultsPage = () =>
+  MAINTENANCE_MODE ? (
+    <MaintenancePlaceholder />
+  ) : (
+    <ErrorBoundary>
+      <Suspense fallback={<TradingSkeleton />}>
+        <VaultsPage />
+        <HideBootSplash />
+      </Suspense>
+    </ErrorBoundary>
+  );
 
-export const LazyVaultDetailPage = () => (
-  <ErrorBoundary>
-    <Suspense fallback={<TradingSkeleton />}>
-      <VaultDetailPage />
-      <HideBootSplash />
-    </Suspense>
-  </ErrorBoundary>
-);
+export const LazyVaultDetailPage = () =>
+  MAINTENANCE_MODE ? (
+    <MaintenancePlaceholder />
+  ) : (
+    <ErrorBoundary>
+      <Suspense fallback={<TradingSkeleton />}>
+        <VaultDetailPage />
+        <HideBootSplash />
+      </Suspense>
+    </ErrorBoundary>
+  );
 
 export const LazyPointsPage = () => (
   <ErrorBoundary>
