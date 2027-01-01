@@ -95,6 +95,12 @@ export function Header() {
             Vaults
           </Link>
           <Link
+            to="/claims"
+            className={cn(NAV_LINK, location.pathname === '/claims' ? 'text-rock' : 'text-rock/60')}
+          >
+            Claims
+          </Link>
+          <Link
             to="/referrals"
             className={cn(
               NAV_LINK,

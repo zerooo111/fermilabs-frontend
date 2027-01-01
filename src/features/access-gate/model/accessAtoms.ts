@@ -24,16 +24,21 @@ export const accessSessionAtom = atom<Record<string, AccessSession>>({});
  */
 export const pointsSessionAtom = atom<Record<string, AccessSession>>({});
 
-export type GateScope = 'trade' | 'points';
+export type GateScope = 'trade' | 'points' | 'claims';
 
-/** `/points…` (checker, docs), `/dashboard/points` and `/leaderboard` are points pages. */
+/**
+ * `/points…` (checker, docs), `/dashboard/points` and `/leaderboard` are points
+ * pages; `/claims` needs only a connected wallet.
+ */
 export function gateScopeOf(pathname: string): GateScope {
+  if (/^\/claims(\/|$)/.test(pathname)) return 'claims';
   return /^\/((dashboard\/)?points|leaderboard)(\/|$)/.test(pathname) ? 'points' : 'trade';
 }
 
 /**
  * Which part of the app is showing. On `points` pages a wallet without access
  * isn't sent to the invite modal: it can still sign in and claim its points.
+ * On `claims` a wallet isn't signed in at all: the claim is its only signature.
  * Starts from the URL; `GateScopeSync` in the router keeps it current.
  */
 export const gateScopeAtom = atom<GateScope>(

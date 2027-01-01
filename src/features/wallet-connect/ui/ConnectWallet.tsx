@@ -73,10 +73,10 @@ export function ConnectWallet({ menuItems }: { menuItems?: ReactNode }) {
   }, [connected, publicKey, walletName, isEmbedded, loginMethod]);
 
   // Unconnected click defers to the access gate so wallet selection and
-  // invite-code redemption happen in a single unified modal flow. Points pages
-  // need no invite, so there it's the wallet login alone.
+  // invite-code redemption happen in a single unified modal flow. Points and
+  // claims pages need no invite, so there it's the wallet login alone.
   const openConnect = useCallback(() => {
-    if (gateScope === 'points') openLogin();
+    if (gateScope !== 'trade') openLogin();
     else setGateOpen(true);
   }, [gateScope, openLogin, setGateOpen]);
 

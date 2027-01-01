@@ -22,6 +22,7 @@ const ROUTES = compilePatterns([
   '/referrals',
   '/dashboard/points',
   '/leaderboard',
+  '/claims',
   '/vaults',
   '/vaults/:network/:address',
 ]);

@@ -5,11 +5,14 @@
  * by its height. Not dismissable: trading is off for as long as it shows.
  */
 import { useLayoutEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Warning } from '@phosphor-icons/react';
 import { MAINTENANCE_BANNER } from '@/shared/config/maintenance';
+import { appHref } from '@/shared/lib/domains';
 
 export function MaintenanceBar() {
   const bar = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -33,7 +36,20 @@ export function MaintenanceBar() {
       className="relative z-[6] flex items-center justify-center gap-2 border-b border-amber-200/30 bg-amber-200/[0.1] px-4 py-2 text-sm text-rock"
     >
       <Warning size={14} className="shrink-0 text-amber-200" aria-hidden />
-      <p>{MAINTENANCE_BANNER}</p>
+      <p>
+        {MAINTENANCE_BANNER}
+        {pathname !== '/claims' && (
+          <>
+            {' '}
+            <a
+              href={appHref('/claims')}
+              className="whitespace-nowrap text-amber-200 underline underline-offset-4 hover:text-amber-100"
+            >
+              Confirm your FLP claim
+            </a>
+          </>
+        )}
+      </p>
     </div>
   );
 }

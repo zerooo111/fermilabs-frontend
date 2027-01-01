@@ -141,7 +141,14 @@ export function useAccessGate() {
   // that is NOT whitelisted gets the invite modal opened so it's prompted for a
   // code (invite or referral) instead of reaching a trade UI that would only
   // fail server-side. We close the gate once a session is hydrated.
+  // On the claims page none of this runs; it starts once the user leaves it.
+  const signsIn = scope !== 'claims';
   useEffect(() => {
+    if (!signsIn) {
+      lastSeenWallet.current = null;
+      setLoading(false);
+      return;
+    }
     if (!connected || !publicKey) return;
     const wallet = publicKey.toBase58();
     if (lastSeenWallet.current === wallet) return;
@@ -220,7 +227,16 @@ export function useAccessGate() {
     return () => {
       cancelled = true;
     };
-  }, [connected, publicKey, signMessage, setSession, setPointsSession, setLoading, setGateOpen]);
+  }, [
+    signsIn,
+    connected,
+    publicKey,
+    signMessage,
+    setSession,
+    setPointsSession,
+    setLoading,
+    setGateOpen,
+  ]);
 
   // A wallet without access is asked for a code in the trading app, not on
   // points pages; moving from one to the other opens the gate then.

@@ -122,6 +122,8 @@ export const API_ROUTES_V2 = {
   points_share_card: '/v2/points/share/{token}.png',
   pnl_share: '/v2/pnl/share',
   pnl_share_card: '/v2/pnl/share/{token}.png',
+  flp_claims: '/v2/flp-claims',
+  flp_claim: '/v2/flp-claims/{wallet}',
   vaults: '/v2/vaults',
   vault: '/v2/vaults/{network}/{address}',
 };

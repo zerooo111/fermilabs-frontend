@@ -37,6 +37,7 @@ export const VaultDetailPage = lazyChunk(() => import('@/pages/vault-detail'));
 export const PointsPage = lazyChunk(() => import('@/pages/points'));
 export const PointsDocsPage = lazyChunk(() => import('@/pages/points/docs'));
 export const PointsDashboardPage = lazyChunk(() => import('@/pages/points-dashboard'));
+export const ClaimsPage = lazyChunk(() => import('@/pages/claims'));
 export const LeaderboardPage = lazyChunk(() => import('@/pages/leaderboard'));
 
 // Wrapper components with Suspense and ErrorBoundary
@@ -105,6 +106,16 @@ export const LazyVaultDetailPage = () =>
       </Suspense>
     </ErrorBoundary>
   );
+
+// Open in maintenance mode too: it only signs a message.
+export const LazyClaimsPage = () => (
+  <ErrorBoundary>
+    <Suspense fallback={<LoadingPage />}>
+      <ClaimsPage />
+      <HideBootSplash />
+    </Suspense>
+  </ErrorBoundary>
+);
 
 export const LazyPointsPage = () => (
   <ErrorBoundary>
