@@ -7,6 +7,8 @@ import { lazyChunk } from '@/shared/lib/chunk-reload';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { TradingSkeleton } from '@/shared/ui/TradingSkeleton';
 import { MAINTENANCE_MODE } from '@/shared/config/maintenance';
+// The UI file, not the feature index: keeps the on-chain poller out of the main bundle.
+import { MaintenanceNotice } from '@/features/market-status/ui/MaintenanceNotice';
 import { hideBootSplash } from '@/shared/lib/boot-splash';
 
 // The boot splash (index.html) covers the first load until a route renders.
@@ -20,12 +22,16 @@ const HideBootSplash = () => {
   return null;
 };
 
-// Maintenance mode: the trading and vault pages never load, only their placeholder.
+// Maintenance mode: the trading and vault pages never load, only their placeholder
+// under a notice that says so.
 const MaintenancePlaceholder = () => (
-  <>
-    <TradingSkeleton />
+  <div className="relative">
+    <div className="pointer-events-none opacity-30" aria-hidden>
+      <TradingSkeleton />
+    </div>
+    <MaintenanceNotice />
     <HideBootSplash />
-  </>
+  </div>
 );
 
 export const HomePage = lazyChunk(() => import('@/pages/home'));

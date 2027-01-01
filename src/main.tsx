@@ -1,6 +1,8 @@
 /**
  * Application entry point
  */
+// First: everything after it may read storage.
+import '@/shared/lib/storage-fallback';
 import { createRoot } from 'react-dom/client';
 import { App } from './app';
 import { hideBootSplash } from '@/shared/lib/boot-splash';

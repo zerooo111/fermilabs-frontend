@@ -3,13 +3,14 @@
  * snapshot before the exploit, and a button that has the wallet sign a message
  * with those amounts to register the claim.
  */
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { Check } from 'lucide-react';
+import { Check, ShieldAlert } from 'lucide-react';
 import { useWalletLogin } from '@/entities/wallet';
 // The file, not the feature index: keeps the vault SDK out of this page.
 import { devOwner } from '@/features/flp-vault/model/devOwner';
 import { LINKS } from '@/shared/config/links';
+import { posthog } from '@/shared/lib/analytics';
 import { Button } from '@/shared/ui/button';
 import { Eyebrow, Panel } from '@/shared/ui/panel';
 import type { FlpAllocation, FlpClaimStatus } from '../api/claimsClient';
@@ -22,6 +23,7 @@ function SupportLink({ children }: { children: ReactNode }) {
       href={LINKS.DISCORD}
       target="_blank"
       rel="noreferrer"
+      onClick={() => posthog.capture('flp_claim_support_clicked')}
       className="text-amber-200 underline underline-offset-4 hover:text-amber-100"
     >
       {children}
@@ -147,13 +149,37 @@ function Body() {
   const wallet = publicKey?.toBase58() ?? devOwner() ?? undefined;
   const claim = useFlpClaim(wallet);
 
+  // One event per wallet checked: what it was shown.
+  const shown = claim.isError
+    ? 'load_failed'
+    : !claim.data
+      ? null
+      : claim.data.claim
+        ? 'confirmed'
+        : claim.data.allocation
+          ? 'eligible'
+          : 'not_in_snapshot';
+  useEffect(() => {
+    if (!shown) return;
+    if (shown === 'load_failed') posthog.capture('flp_claim_load_failed');
+    else posthog.capture('flp_claim_viewed', { state: shown });
+    // `shown` turning to confirmed after signing is flp_claim_succeeded's to report.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallet, shown === null, shown === 'load_failed']);
+
   if (!wallet) {
     return (
       <Notice
         title="Connect your wallet"
         body="Use the wallet you deposited to the FLP vault with. You don't need an invite code."
       >
-        <Button onClick={openLogin} disabled={connecting}>
+        <Button
+          onClick={() => {
+            posthog.capture('flp_claim_connect_clicked');
+            openLogin();
+          }}
+          disabled={connecting}
+        >
           {connecting ? 'Connecting…' : 'Connect wallet'}
         </Button>
       </Notice>
@@ -199,6 +225,21 @@ function Body() {
 export function FlpClaimPanel() {
   return (
     <div className="space-y-4">
+      <aside
+        aria-label="Fake site warning"
+        className="flex items-start gap-3 border border-amber-200/40 bg-amber-200/[0.06] px-4 py-3 sm:px-5"
+      >
+        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-200" aria-hidden />
+        <div className="space-y-1 text-sm leading-relaxed">
+          <p className="font-medium text-rock">Watch out for fake claim sites</p>
+          <p className="text-rock/70">
+            The only official page is{' '}
+            <span className="font-mono whitespace-nowrap text-rock">app.fermi.trade/claims</span>.
+            Claiming never needs a payment, a transaction or your seed phrase. Ignore links sent to
+            you in direct messages.
+          </p>
+        </div>
+      </aside>
       <Panel>
         <Body />
       </Panel>

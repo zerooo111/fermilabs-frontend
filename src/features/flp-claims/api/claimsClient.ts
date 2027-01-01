@@ -35,7 +35,7 @@ const baseUrl = (): string => config.devnet.gatewayUrl;
 
 export async function fetchFlpClaim(wallet: string, signal?: AbortSignal) {
   const path = API_ROUTES_V2.flp_claim.replace('{wallet}', wallet);
-  const res = await axios.get<FlpClaimStatus>(`${baseUrl()}${path}`, { signal, timeout: 15_000 });
+  const res = await axios.get<FlpClaimStatus>(`${baseUrl()}${path}`, { signal, timeout: 8_000 });
   return res.data;
 }
 
