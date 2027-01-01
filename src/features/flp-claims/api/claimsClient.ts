@@ -18,8 +18,6 @@ export interface FlpAllocation {
 export interface FlpClaim {
   shares: string;
   value_usd: string;
-  message: string;
-  signature: string;
   created_at_ms: number;
 }
 
